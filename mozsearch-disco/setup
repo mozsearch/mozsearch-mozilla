@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+
+set -x # Show commands
+set -eu # Errors/undefined vars are fatal
+set -o pipefail # Check all commands in a pipeline
+
+# The mozsearch-disco tree: mozsearch's master branch, whose pull requests it imports for their reviews (see ../mozsearch-shared/import-try.sh); see ../mozsearch-shared/setup.sh.
+
+$CONFIG_REPO/mozsearch-shared/setup.sh master

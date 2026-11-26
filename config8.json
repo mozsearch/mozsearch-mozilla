@@ -5,7 +5,7 @@
   "instance_type": "m6id.8xlarge",
   "index_volume_gb": 600,
   "pipeline_trees": true,
-  "setup_groups": [["wubspecs"], ["firefox-disco"], ["firefox-try"]],
+  "setup_groups": [["wubspecs"], ["firefox-disco"], ["firefox-try"], ["mozsearch-disco"], ["mozsearch-hyperblame"]],
 
   "trees": {
     "wubspecs": {
@@ -111,6 +111,63 @@
       "try_import_workers": 4,
       "do_not_fill_idl_binding_slots": true,
       "dataflow_summaries": true
+    },
+    "mozsearch-disco": {
+      "priority": 699,
+      "on_error": "continue",
+      "cache": "everything",
+      "index_path": "$WORKING/mozsearch-disco",
+      "files_path": "$WORKING/mozsearch-disco/git",
+      "git_path": "$WORKING/mozsearch-disco/git",
+      "github_repo": "https://github.com/mozsearch/mozsearch",
+      "github_pull_requests": true,
+      "history_path": "$WORKING/mozsearch-disco/history",
+      "objdir_path": "$WORKING/mozsearch-disco/objdir",
+      "codesearch_path": "$WORKING/mozsearch-disco/livegrep.idx",
+      "codesearch_port": 8084,
+      "search_endpoint": "query",
+      "scip_subtrees": {
+        "python": {
+          "scip_index_path": "$WORKING/mozsearch-disco/python.scip",
+          "subtree_root": ""
+        },
+        "rust": {
+          "scip_index_path": "$WORKING/mozsearch-disco/rust.scip",
+          "subtree_root": "tools"
+        }
+      },
+      "group": "Searchfox",
+      "group_order": 1,
+      "label": "mozsearch (master)",
+      "help_indexed_langs": ["js", "idl", "cpp", "rs", "py"]
+    },
+    "mozsearch-hyperblame": {
+      "priority": 698,
+      "on_error": "continue",
+      "cache": "everything",
+      "index_path": "$WORKING/mozsearch-hyperblame",
+      "files_path": "$WORKING/mozsearch-hyperblame/git",
+      "git_path": "$WORKING/mozsearch-hyperblame/git",
+      "github_repo": "https://github.com/mozsearch/mozsearch",
+      "history_path": "$WORKING/mozsearch-hyperblame/history",
+      "objdir_path": "$WORKING/mozsearch-hyperblame/objdir",
+      "codesearch_path": "$WORKING/mozsearch-hyperblame/livegrep.idx",
+      "codesearch_port": 8085,
+      "search_endpoint": "query",
+      "scip_subtrees": {
+        "python": {
+          "scip_index_path": "$WORKING/mozsearch-hyperblame/python.scip",
+          "subtree_root": ""
+        },
+        "rust": {
+          "scip_index_path": "$WORKING/mozsearch-hyperblame/rust.scip",
+          "subtree_root": "tools"
+        }
+      },
+      "group": "Searchfox",
+      "group_order": 2,
+      "label": "mozsearch (hyperblame)",
+      "help_indexed_langs": ["js", "idl", "cpp", "rs", "py"]
     }
   }
 }
