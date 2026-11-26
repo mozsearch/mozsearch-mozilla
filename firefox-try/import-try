@@ -7,10 +7,16 @@ set -o pipefail # Check all commands in a pipeline
 # Import a try push into the token-centric history firefox-try shares with
 # firefox-disco (firefox-shared's), for reviewing it on firefox-try, for the
 # web server (see mozsearch's tools/src/try_import.rs, which runs this with
-# the push's hg revision): find its stack (its changesets since it diverged
-# from the trunk) in hg's try repository, fetch it into the shared firefox
-# repo with git-cinnabar (as indexing a try push does; see
-# ../firefox-shared/checkout-gecko-repos.sh), and process it with
+# the push's name): for an hg push (its hg revision), find its stack (its
+# changesets since it diverged from the trunk) in hg's try repository, and
+# fetch it into the shared firefox repo with git-cinnabar (as indexing a try
+# push does; see ../firefox-shared/checkout-gecko-repos.sh); for a git push
+# (`git/REV`, its commit's whole git revision; see mozsearch's
+# tools/src/try_import.rs's `is_git_push`; ex: the code review bot's pushes
+# of Phabricator revisions' diffs to firefox-crb, its GitHub repository for
+# them, and pushes to firefox-dev's branches, whose commits are of the trunk's
+# git history), fetch it from GitHub (see fetch_git), its stack being its
+# commits which the trunk's branches don't have; and process it with
 # mozsearch's scripts/import-try-push.sh, with the history configuration the
 # history is built with (see ../firefox-disco/update-history.sh), and analyze
 # it semantically, if its stack rebases onto the indexed revision (see below).
@@ -25,7 +31,15 @@ set -o pipefail # Check all commands in a pipeline
 # writes its own refs and the repo's objects (see mozsearch's
 # scripts/rebase-try-push.sh).
 
-HG_REV=$1
+NAME=$1
+GIT_PUSH=""
+if [[ "$NAME" == git/* ]]; then
+    GIT_PUSH=${NAME#git/}
+    if [[ ! "$GIT_PUSH" =~ ^[0-9a-f]{40}$ ]]; then
+        echo "ERROR: $NAME isn't a git push (git/ and its commit's whole revision)."
+        exit 1
+    fi
+fi
 
 source "$CONFIG_REPO/firefox-shared/step-times.sh"
 trap 'end_steps try-import' EXIT
@@ -54,14 +68,16 @@ known() {
     [[ "$(git -C "$SHARED_GIT" cinnabar hg2git "$1")" != "0000000000000000000000000000000000000000" ]]
 }
 
-# The push's stack, oldest first: the head's draft ancestors in the try
+# An hg push's stack, oldest first: the head's draft ancestors in the try
 # repository, where the trunk's changesets are public, which include the
 # stack's changesets that earlier pushes had (which the push's pushlog entry
 # doesn't).  (Asked for now, and read after the fetch, which doesn't need it,
 # as each request to try takes about 5 s.)
 LOG_FILE=$(mktemp)
-curl -sfL -o "$LOG_FILE" "$TRY/json-log?rev=draft()%20and%20ancestors($HG_REV)&revcount=1000" &
-LOG_PID=$!
+if [[ -z "$GIT_PUSH" ]]; then
+    curl -sfL -o "$LOG_FILE" "$TRY/json-log?rev=draft()%20and%20ancestors($NAME)&revcount=1000" &
+    LOG_PID=$!
+fi
 
 # The push: nothing, if the repo has it already (ex: imported again); or a
 # bundle of what the repo lacks of it (getbundle, one request): the stack's
@@ -75,7 +91,7 @@ LOG_PID=$!
 # 2026-11-09).  On 2026-11-11, cinnabar's fetch of a stack took 47-53 s, and
 # the bundle 12-15 s (6-7 s for getbundle, and 6-7 s for unbundling it), for
 # a stack on the repo's trunk, and for one 95 changesets newer (0.8 MB).
-begin_step try-import fetch "$HG_REV"
+begin_step try-import fetch "$NAME"
 lock fetch
 fetch_bundle() {
     local common="" commit node
@@ -93,7 +109,7 @@ fetch_bundle() {
     # it had none of the heads, rather than a few days of the trunk, about
     # 1 MB a day.)
     if curl -sfL -H "Accept: application/mercurial-0.1" \
-            "$TRY?cmd=getbundle&heads=$HG_REV&common=$(echo $common | sed 's/ /%20/g')" |
+            "$TRY?cmd=getbundle&heads=$NAME&common=$(echo $common | sed 's/ /%20/g')" |
             python3 -I -c 'import sys, zlib
 out = sys.stdout.buffer
 out.write(b"HG10UN")
@@ -110,42 +126,79 @@ if not d.eof:
 print(f"getbundle: {size / 1e6:.1f} MB", file=sys.stderr)' > "$bundle" &&
             git -C "$SHARED_GIT" -c cinnabar.graft=false cinnabar unbundle "$bundle"; then
         rm -f "$bundle"
-        known "$HG_REV"
+        known "$NAME"
         return
     fi
     rm -f "$bundle"
     return 1
 }
-if known "$HG_REV"; then
-    echo "The repo has $HG_REV already."
+# A git push: its commit, with what the repo lacks of its ancestors (ex: the
+# trunk's commits since the repo's, which are the same commits as GitHub's
+# firefox repository's), and that repository's trunk branches, which tell the
+# push's commits (its stack) from the trunk's.  GitHub's firefox repository
+# has its network's commits, firefox-crb's and firefox-dev's (on 2026-11-26),
+# though they aren't its branches'; but in case, from those repositories
+# themselves.
+FIREFOX=https://github.com/mozilla-firefox/firefox
+GIT_PUSH_REPOS="https://github.com/mozilla-firefox/firefox-crb https://github.com/mozilla-firefox/firefox-dev"
+TRUNK_REFS=("+refs/heads/autoland:refs/remotes/github/autoland" "+refs/heads/main:refs/remotes/github/main")
+fetch_git() {
+    local repo
+    if ! git -C "$SHARED_GIT" fetch --no-tags "$FIREFOX" "$GIT_PUSH" "${TRUNK_REFS[@]}" 7>&-; then
+        git -C "$SHARED_GIT" fetch --no-tags "$FIREFOX" "${TRUNK_REFS[@]}" 7>&- || return 1
+        for repo in $GIT_PUSH_REPOS; do
+            git -C "$SHARED_GIT" fetch --no-tags "$repo" "$GIT_PUSH" 7>&- && break
+        done
+    fi
+    git -C "$SHARED_GIT" cat-file -e "$GIT_PUSH^{commit}"
+}
+if [[ -n "$GIT_PUSH" ]]; then
+    if git -C "$SHARED_GIT" cat-file -e "$GIT_PUSH^{commit}" 2>/dev/null; then
+        echo "The repo has $GIT_PUSH already."
+    elif ! fetch_git; then
+        echo "ERROR: Unable to fetch $GIT_PUSH from GitHub's firefox repositories."
+        exit 1
+    fi
+elif known "$NAME"; then
+    echo "The repo has $NAME already."
 elif ! fetch_bundle; then
-    echo "Fetching $HG_REV with git-cinnabar's discovery."
-    git -C "$SHARED_GIT" -c cinnabar.graft=false cinnabar fetch "hg::$TRY" "$HG_REV" 7>&-
+    echo "Fetching $NAME with git-cinnabar's discovery."
+    git -C "$SHARED_GIT" -c cinnabar.graft=false cinnabar fetch "hg::$TRY" "$NAME" 7>&-
 fi
 unlock
 
 # (If the stack can't be read, the push's changesets from the pushlog, or
 # else the revisions the branch doesn't have; see import-try-push.sh.)
-begin_step try-import stack "$HG_REV"
-STACK=""
-if wait "$LOG_PID"; then
-    STACK=$(python3 -c 'import json, sys
+begin_step try-import stack "$NAME"
+PUSH_REVS=""
+if [[ -n "$GIT_PUSH" ]]; then
+    # (A git push's: its commits which none of the trunk's branches have, the
+    # repo's own and its remotes', GitHub's firefox repository's autoland and
+    # main among them; ex: a stack's revisions, and the code review bot's
+    # try_task_config.json commit.)
+    GIT_REV=$GIT_PUSH
+    PUSH_REVS=$(git -C "$SHARED_GIT" rev-list --reverse "$GIT_REV" --not --branches --remotes |
+        tr '\n' ' ')
+else
+    STACK=""
+    if wait "$LOG_PID"; then
+        STACK=$(python3 -c 'import json, sys
 print(" ".join(entry["node"] for entry in reversed(json.load(sys.stdin)["entries"])))' < "$LOG_FILE") || true
+    fi
+    GIT_REV=$(git -C "$SHARED_GIT" cinnabar hg2git "$NAME")
+    if [[ "$GIT_REV" == "0000000000000000000000000000000000000000" ]]; then
+        echo "ERROR: Unable to find the git revision of $NAME after fetching it from try."
+        exit 1
+    fi
+
+    if [[ -z "$STACK" ]] && PUSHLOG=$(curl -sfL "$TRY/json-pushes?changeset=$NAME"); then
+        STACK=$(python3 -c 'import json, sys; print(" ".join(c for push in json.load(sys.stdin).values() for c in push["changesets"]))' <<< "$PUSHLOG")
+    fi
+    for CHANGESET in $STACK; do
+        PUSH_REVS+="$(git -C "$SHARED_GIT" cinnabar hg2git "$CHANGESET") "
+    done
 fi
 rm -f "$LOG_FILE"
-GIT_REV=$(git -C "$SHARED_GIT" cinnabar hg2git "$HG_REV")
-if [[ "$GIT_REV" == "0000000000000000000000000000000000000000" ]]; then
-    echo "ERROR: Unable to find the git revision of $HG_REV after fetching it from try."
-    exit 1
-fi
-
-if [[ -z "$STACK" ]] && PUSHLOG=$(curl -sfL "$TRY/json-pushes?changeset=$HG_REV"); then
-    STACK=$(python3 -c 'import json, sys; print(" ".join(c for push in json.load(sys.stdin).values() for c in push["changesets"]))' <<< "$PUSHLOG")
-fi
-PUSH_REVS=""
-for CHANGESET in $STACK; do
-    PUSH_REVS+="$(git -C "$SHARED_GIT" cinnabar hg2git "$CHANGESET") "
-done
 
 # Its stack rebased onto the indexed revision, for its semantic analysis
 # (mozsearch's scripts/rebase-try-push.sh: a file whose changes conflict which
@@ -164,14 +217,14 @@ done
 # changes too (on 2026-11-17, a push 188 revisions newer than the indexed
 # one, whose test's head.js conflicted, built 4,216 translation units in 42
 # minutes).
-begin_step semantic rebase "$HG_REV"
+begin_step semantic rebase "$NAME"
 IMPORT_REV=$GIT_REV
 IMPORT_REVS=$PUSH_REVS
 ALSO_REBASED=""
 REBASED=""
 if [[ -z "${PUSH_REVS// /}" ]]; then
     echo "ERROR: Its stack (which of its commits are its own, rather than the trunk's it's on) is unknown, so it has no semantic analysis (which could be of the trunk's changes since the indexed revision too)."
-elif REBASED=$(PUSH_REVS="$PUSH_REVS" "$MOZSEARCH_PATH/scripts/rebase-try-push.sh" "$GIT_ROOT" "$HG_REV" "$GIT_REV"); then
+elif REBASED=$(PUSH_REVS="$PUSH_REVS" "$MOZSEARCH_PATH/scripts/rebase-try-push.sh" "$GIT_ROOT" "$NAME" "$GIT_REV"); then
     # (The revisions the push has which the indexed revision doesn't: more
     # than its stack's, if it's on a newer trunk revision.)
     if (( $(git -C "$GIT_ROOT" rev-list --count "$GIT_REV" --not HEAD) > $(wc -w <<< "$PUSH_REVS") )); then
@@ -185,21 +238,21 @@ else
     REBASED=""
 fi
 
-begin_step try-import history "$HG_REV"
+begin_step try-import history "$NAME"
 lock history
 PUSH_REVS="$IMPORT_REVS" "$MOZSEARCH_PATH/scripts/import-try-push.sh" \
-    "$SHARED_GIT" "$HISTORY_ROOT" "$GIT_BRANCH" "$HG_REV" "$IMPORT_REV" "$MAX_REVISIONS" \
+    "$SHARED_GIT" "$HISTORY_ROOT" "$GIT_BRANCH" "$NAME" "$IMPORT_REV" "$MAX_REVISIONS" \
     "$CONFIG_REPO/firefox-disco/history" 7>&-
 unlock
 
 if [[ -n "$REBASED" ]]; then
-    begin_step try-import semantic "$HG_REV"
-    if "$CONFIG_REPO/firefox-shared/semantic/analyze.sh" "$HG_REV" "$REBASED" 7>&-; then
+    begin_step try-import semantic "$NAME"
+    if "$CONFIG_REPO/firefox-shared/semantic/analyze.sh" "$NAME" "$REBASED" 7>&-; then
         if [[ -n "$ALSO_REBASED" ]]; then
-            begin_step try-import rebased "$HG_REV"
+            begin_step try-import rebased "$NAME"
             lock "rebased stack's history"
             "$MOZSEARCH_PATH/scripts/import-try-rebased.sh" \
-                "$SHARED_GIT" "$HISTORY_ROOT" "$GIT_BRANCH" "$HG_REV" "$MAX_REVISIONS" \
+                "$SHARED_GIT" "$HISTORY_ROOT" "$GIT_BRANCH" "$NAME" "$MAX_REVISIONS" \
                 "$CONFIG_REPO/firefox-disco/history" 7>&- ||
                 echo "WARNING: The push's rebased stack's import failed."
             unlock

@@ -40,6 +40,13 @@ set -o pipefail # Check all commands in a pipeline
 NAME=$1
 REBASED=$2
 HERE=$(cd "$(dirname "$0")" && pwd)
+# (The Taskcluster index's route of the push's delta tasks, by its name: an
+# hg push's revision, or a git push's (git/REV, whose tasks' prototype doesn't
+# have such a route yet, so that its analysis is the slot's own).)
+case "$NAME" in
+    git/*) DELTA_ROUTE=gecko.v2.try.searchfox-delta.v1.git.${NAME#git/} ;;
+    *) DELTA_ROUTE=gecko.v2.try.searchfox-delta.v1.hg.$NAME ;;
+esac
 SEM=$INDEX_ROOT/semantic
 # (Each of the tree's platforms' analysis, if it keeps them; see the merge
 # step.)
@@ -197,7 +204,7 @@ tc_delta_fetch() {
 
 use_tc_delta() {
     local task dir path
-    local route=gecko.v2.try.searchfox-delta.v1.hg.$NAME
+    local route=$DELTA_ROUTE
     task=$(curl -sSf "$TC/index/v1/task/$route.linux64" | jq -r .taskId) ||
         task=$(curl -sSf "$TC/index/v1/task/$route" | jq -r .taskId) || return 1
     dir=$PUSH/tc-delta
@@ -333,7 +340,7 @@ fi
 # under `__GENERATED__/__android-aarch64__/` then: those are linux64's.)
 use_tc_java_delta() {
     local task dir
-    task=$(curl -sSf "$TC/index/v1/task/gecko.v2.try.searchfox-delta.v1.hg.$NAME.android-aarch64" |
+    task=$(curl -sSf "$TC/index/v1/task/$DELTA_ROUTE.android-aarch64" |
         jq -r .taskId) || return 1
     dir=$PUSH/tc-java-delta
     tc_delta_fetch "$task" "$dir" java-changed.lst java-index.tar.zst || return 1
