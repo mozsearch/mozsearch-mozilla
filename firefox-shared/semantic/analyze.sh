@@ -5,7 +5,8 @@ set -eu # Errors/undefined vars are fatal
 set -o pipefail # Check all commands in a pipeline
 
 # A try push's semantic analysis (see mozsearch's tools/src/try_delta.rs),
-# for a tree indexing only linux64's analysis (firefox-try; see its setup):
+# for a tree indexing linux64's analysis, and android-aarch64's, whose push's
+# analysis only a Taskcluster delta has (firefox-try; see its setup):
 # the push's stack rebased onto the indexed revision (REBASED, which
 # ../../firefox-try/import-try rebased with mozsearch's
 # scripts/rebase-try-push.sh), built in the tree's
@@ -40,6 +41,9 @@ NAME=$1
 REBASED=$2
 HERE=$(cd "$(dirname "$0")" && pwd)
 SEM=$INDEX_ROOT/semantic
+# (Each of the tree's platforms' analysis, if it keeps them; see the merge
+# step.)
+KEPT=$INDEX_ROOT/platform-analysis
 SLOTS=${TRY_IMPORT_WORKERS:-1}
 JOBS=$(nproc)
 JOBS=$(( JOBS > 9 ? JOBS - 8 : 1 ))
@@ -319,12 +323,28 @@ fi
 # indexing's of them (see mozsearch's scripts/try-analyze-java.sh, which
 # revisions before Part 803 don't have), as android-aarch64's.  Without such
 # a delta, the push's Java and Kotlin files have no analysis.
+#
+# And the delta's C/C++ analysis (its compilation of the translation units
+# including the files the push changes, as android-aarch64 compiles them), as
+# android-aarch64's (raw-android-aarch64), for the merge below, if the tree
+# keeps its platforms' analyses (see ../process-gecko-analysis.sh's
+# GECKO_KEEP_PLATFORM_ANALYSES).  (But its generated files', which Android's
+# build may generate differently, whose paths the tree's merge of them has
+# under `__GENERATED__/__android-aarch64__/` then: those are linux64's.)
 use_tc_java_delta() {
     local task dir
     task=$(curl -sSf "$TC/index/v1/task/gecko.v2.try.searchfox-delta.v1.hg.$NAME.android-aarch64" |
         jq -r .taskId) || return 1
     dir=$PUSH/tc-java-delta
     tc_delta_fetch "$task" "$dir" java-changed.lst java-index.tar.zst || return 1
+    if [ -d "$KEPT/android-aarch64" ] &&
+        curl -sSfL -o "$dir/analysis.tar.zst" "$TC/queue/v1/task/$task/artifacts/public/searchfox/analysis.tar.zst"; then
+        mkdir -p "$dir/cxx"
+        zstd -dc "$dir/analysis.tar.zst" | tar -x -C "$dir/cxx"
+        rm -rf "$dir/cxx/raw/__GENERATED__"
+        mv "$dir/cxx/raw" "$PUSH/raw-android-aarch64"
+        echo "tc-delta: using task $task's android-aarch64 C/C++ analysis ($(find "$PUSH/raw-android-aarch64" -type f | wc -l) files)"
+    fi
     zstd -dc "$dir/java-index.tar.zst" | tar -x -C "$dir" || return 1
     { grep -v '^removed' "$dir/java-changed.lst" || true; } | cut -f2 |
         sed 's#^META-INF/scip/##; s#\.scip$##' > "$dir/files"
@@ -342,18 +362,58 @@ if [ -x "$MOZSEARCH_PATH/scripts/try-analyze-java.sh" ]; then
     rm -rf "$PUSH/tc-java-delta"
 fi
 
-# (Merged like the tree's, whose platforms are linux64, and android-aarch64
-# for Java and Kotlin, which linux64 has none of.)
+# (Merged like the tree's, of its platforms: linux64's (raw, the push's
+# build's or its delta's), and android-aarch64's (its delta's C/C++,
+# raw-android-aarch64, and Java and Kotlin, analysis-android-aarch64).  If the
+# tree keeps its platforms' analyses (KEPT; see ../process-gecko-analysis.sh),
+# a file's tip is its analyses of the platforms which have it, with the
+# others' base analyses of it, unless the push changes it, whose base
+# analyses are at the wrong lines: as the tree's analysis of it is all of its
+# platforms', so that one of them having the push's doesn't remove the
+# others'.  Without KEPT, as before it: the push's, of each platform.)
 begin_step semantic merge "$NAME"
 mkdir -p "$PUSH/raw" "$PUSH/tip"
 ln -s raw "$PUSH/analysis-linux64"
-(cd "$PUSH/raw" && find . -type f | sed 's#^\./##') |
-    (cd "$PUSH" && parallel --halt now,fail=1 \
-        'mkdir -p "$(dirname tip/{})" && merge-analyses analysis-linux64/{} > tip/{}')
-if [ -d "$PUSH/analysis-android-aarch64" ]; then
-    (cd "$PUSH/analysis-android-aarch64" && find . -type f | sed 's#^\./##') |
+if [ -d "$KEPT/linux64" ]; then
+    # (A file's tip, from the push's directory.)
+    merge_platforms() {
+        local file=$1 platform own dir parts=()
+        for platform in linux64 android-aarch64; do
+            own=
+            for dir in "analysis-$platform" "raw-$platform"; do
+                if [ -f "$dir/$file" ]; then
+                    own=$dir/$file
+                    break
+                fi
+            done
+            if [ -n "$own" ]; then
+                parts+=("$own")
+            elif [ -f "$KEPT/$platform/$file.gz" ] && ! grep -qxF -- "$file" changed.lst; then
+                mkdir -p "$(dirname "base-$platform/$file")"
+                zcat "$KEPT/$platform/$file.gz" > "base-$platform/$file"
+                parts+=("base-$platform/$file")
+            fi
+        done
+        mkdir -p "$(dirname "tip/$file")"
+        merge-analyses "${parts[@]}" > "tip/$file"
+    }
+    export -f merge_platforms
+    export KEPT
+    for dir in raw raw-android-aarch64 analysis-android-aarch64; do
+        if [ -d "$PUSH/$dir" ]; then
+            (cd "$PUSH/$dir" && find . -type f | sed 's#^\./##')
+        fi
+    done | sort -u | (cd "$PUSH" && parallel --halt now,fail=1 merge_platforms {})
+    rm -rf "$PUSH"/base-*
+else
+    (cd "$PUSH/raw" && find . -type f | sed 's#^\./##') |
         (cd "$PUSH" && parallel --halt now,fail=1 \
-            'mkdir -p "$(dirname tip/{})" && merge-analyses analysis-android-aarch64/{} > tip/{}')
+            'mkdir -p "$(dirname tip/{})" && merge-analyses analysis-linux64/{} > tip/{}')
+    if [ -d "$PUSH/analysis-android-aarch64" ]; then
+        (cd "$PUSH/analysis-android-aarch64" && find . -type f | sed 's#^\./##') |
+            (cd "$PUSH" && parallel --halt now,fail=1 \
+                'mkdir -p "$(dirname tip/{})" && merge-analyses analysis-android-aarch64/{} > tip/{}')
+    fi
 fi
 
 # And its Python, with scip-python, in the tree's projects (see

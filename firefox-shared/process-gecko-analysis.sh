@@ -55,6 +55,24 @@ sort analysis-files.list | uniq | parallel --pipe -N 500 --halt now,fail=1 "RUST
 # though, and fetch-tc-artifcats.sh knows how to re-fetch them, so if we don't
 # want to waste the space, we could just make it easier to re-fetch them so
 # there's a one-liner in mozsearch's `docs/aws.md`.)
+#
+# But a tree whose try pushes' analysis merges each platform's, as the tree's
+# is merged (GECKO_KEEP_PLATFORM_ANALYSES, a directory; ex: firefox-try's, see
+# semantic/analyze.sh's merge step) keeps each platform's analysis there,
+# gzipped (<platform>/<path>.gz): a push's tip of a file is its own analysis
+# for the platforms whose deltas compiled it, and the platforms' others.
+if [ -n "${GECKO_KEEP_PLATFORM_ANALYSES:-}" ]; then
+    echo "Performing build::keep-platform-analyses step for $TREE_NAME : $(date +"%Y-%m-%dT%H:%M:%S%z")"
+    rm -rf "$GECKO_KEEP_PLATFORM_ANALYSES"
+    mkdir -p "$GECKO_KEEP_PLATFORM_ANALYSES"
+    for PLATFORM in ${GECKO_PLATFORMS:-}; do
+        if [ -d "analysis-$PLATFORM" ]; then
+            mv "analysis-$PLATFORM" "$GECKO_KEEP_PLATFORM_ANALYSES/$PLATFORM"
+            find "$GECKO_KEEP_PLATFORM_ANALYSES/$PLATFORM" -type f ! -name '*.gz' -print0 |
+                xargs -0 -r -P "$(nproc)" -n 500 gzip
+        fi
+    done
+fi
 echo "Performing build::rm-generated-and-analysis step for $TREE_NAME : $(date +"%Y-%m-%dT%H:%M:%S%z")"
 rm -rf generated-*/
 rm -rf analysis-*/

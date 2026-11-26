@@ -5,15 +5,17 @@ set -eu # Errors/undefined vars are fatal
 set -o pipefail # Check all commands in a pipeline
 
 # firefox-try is firefox-disco's sibling for reviewing try pushes (see
-# import-try): the same revision, but with only linux64's analysis, the
-# platform whose compilation gives try pushes their semantic analysis (see
-# mozsearch's tools/src/try_delta.rs), so that a push's analysis replaces the
-# tree's exactly; and android-aarch64's Java and Kotlin
-# (GECKO_JAVA_PLATFORMS; see ../firefox-shared/process-java-artifacts.sh),
-# which only Android builds compile, and so are none of linux64's files.  (A
-# push changing Java or Kotlin files has none of their analysis until its
-# delta has Android's; build-try-delta drops the base's for them, rather
-# than keeping it at the wrong lines.)  It shares firefox-disco's history (firefox-shared's, which
+# import-try): the same revision, but with only linux64's and
+# android-aarch64's analysis, the platforms whose compilations give try
+# pushes their semantic analysis (see mozsearch's tools/src/try_delta.rs):
+# linux64's, by the import's own build or a Taskcluster delta, and
+# android-aarch64's (its C/C++, Java and Kotlin), by a Taskcluster delta
+# (see ../firefox-shared/semantic/analyze.sh).  Each platform's analysis is
+# kept (GECKO_KEEP_PLATFORM_ANALYSES; see the build), so that a push's tip of
+# a file merges its own analyses with the platforms' others, as the tree's
+# merges them.  (A file a push changes has no analysis of a platform whose
+# delta it hasn't, rather than the base's at the wrong lines; ex: its Java
+# or Kotlin, without an Android delta.)  It shares firefox-disco's history (firefox-shared's, which
 # only firefox-disco updates) and repos.  Its setup is in a setup group of its
 # own (see config8.json), running alongside firefox-disco's: what needs
 # nothing from it first, then, once firefox-disco's setup has updated the
@@ -69,5 +71,5 @@ INDEXED_HG_REV=$(jq -r ".moz_source_stamp" "$INDEX_ROOT/target.json")
 SHARED_REPOS_UPDATED=1 \
     $CONFIG_REPO/firefox-shared/checkout-gecko-repos.sh $BUILD_REVISION_TREE "main" "$INDEXED_HG_REV"
 
-GECKO_PLATFORMS=linux64 GECKO_JAVA_PLATFORMS=android-aarch64 \
+GECKO_PLATFORMS="linux64 android-aarch64" \
     $CONFIG_REPO/firefox-shared/fetch-tc-artifacts.sh $BUILD_REVISION_TREE $INDEXED_HG_REV "$PREEXISTING_HG_REV"

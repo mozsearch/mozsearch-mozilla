@@ -36,9 +36,11 @@ SCIP_PY_LOG="$INDEX_ROOT/scip-python.log"
 "$CONFIG_REPO/firefox-shared/scip-python.sh" > "$SCIP_PY_LOG" 2>&1 &
 SCIP_PY_PID=$!
 
-# Only linux64's analysis, and android-aarch64's Java and Kotlin; see setup.
+# linux64's and android-aarch64's analysis, each also kept for try pushes'
+# merges of their own analyses with them; see setup.
 pushd $INDEX_ROOT
-GECKO_PLATFORMS=linux64 GECKO_JAVA_PLATFORMS=android-aarch64 $CONFIG_REPO/firefox-shared/process-gecko-analysis.sh
+GECKO_PLATFORMS="linux64 android-aarch64" GECKO_KEEP_PLATFORM_ANALYSES="$INDEX_ROOT/platform-analysis" \
+    $CONFIG_REPO/firefox-shared/process-gecko-analysis.sh
 popd
 
 # The build of the indexed revision which try pushes' semantic analysis starts
