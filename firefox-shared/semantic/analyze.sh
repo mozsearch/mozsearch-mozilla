@@ -284,6 +284,31 @@ fi
 begin_step semantic build-analysis "$NAME"
 python3 -I "$HERE/select_tus.py" "$SEM/deps-resolved.json" \
     "$SLOT/workspace/obj-build/compile_commands.json" "$PUSH"
+# Its cost, now that its build knows it: the translation units including the
+# files it changes, generated ones too (ex: the headers its IPDL's, IDL's or
+# Glean YAML's changes regenerate, which many translation units include, and
+# which its prediction, from its stack's files, couldn't know; see
+# predict_tus.py; on 2026-11-27, a push predicted at 345 compiled 3,365).  In
+# its state (the web server's TRY_SEMANTIC_STATE), if it's more, so that the
+# web server's time limit for it grows to match (see mozsearch's
+# tools/src/try_import.rs's `revised_time_limit`); and in the small lane, if
+# it's more than the lane takes (TRY_SEMANTIC_SMALL_TUS), it's deferred, for
+# the main lane, rather than built with the small lane's few jobs (exit 75;
+# see ../../firefox-try/import-try).
+ACTUAL_TUS=$(grep -c . "$PUSH/tus.lst" || true)
+if [[ -n ${TRY_SEMANTIC_STATE:-} && -f $TRY_SEMANTIC_STATE ]]; then
+    PREDICTED_TUS=$(sed -n "s/^TUS='\{0,1\}\([0-9]*\)'\{0,1\}\$/\1/p" "$TRY_SEMANTIC_STATE")
+    if [[ -z $PREDICTED_TUS ]] || (( ACTUAL_TUS > PREDICTED_TUS )); then
+        { grep -v '^TUS=' "$TRY_SEMANTIC_STATE" || true; echo "TUS=$ACTUAL_TUS"; } > "$TRY_SEMANTIC_STATE.tmp"
+        mv "$TRY_SEMANTIC_STATE.tmp" "$TRY_SEMANTIC_STATE"
+        echo "Its build compiles $ACTUAL_TUS translation units, more than the ${PREDICTED_TUS:-unknown number} predicted."
+    fi
+    if [[ ${TRY_SEMANTIC_LANE:-} == small ]] && (( ACTUAL_TUS > ${TRY_SEMANTIC_SMALL_TUS:-100} )); then
+        echo "DEFERRED=1" >> "$TRY_SEMANTIC_STATE"
+        echo "That's more than the small lane's ${TRY_SEMANTIC_SMALL_TUS:-100}, so it's deferred, for the main lane."
+        exit 75
+    fi
+fi
 "$HERE/inbuild.sh" "$SEM" env MOZSEARCH_ONLY_FILES=/builds/worker/workspace/push/emit.lst \
     python3 /builds/worker/semantic/compile.py /builds/worker/workspace/push/raw "$JOBS" \
     /builds/worker/workspace/push/tus.lst

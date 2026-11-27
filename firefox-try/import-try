@@ -86,7 +86,14 @@ write_state() {
 }
 semantic_phase() {
     begin_step try-import semantic "$NAME"
-    if "$CONFIG_REPO/firefox-shared/semantic/analyze.sh" "$NAME" "$REBASED" 7>&-; then
+    local status=0
+    "$CONFIG_REPO/firefox-shared/semantic/analyze.sh" "$NAME" "$REBASED" 7>&- || status=$?
+    # (Deferred, for the main lane, once its build knew its cost: its state
+    # kept, which says so; see analyze.sh's build-analysis step.)
+    if (( status == 75 )); then
+        exit 0
+    fi
+    if (( status == 0 )); then
         if [[ -n "$ALSO_REBASED" ]]; then
             begin_step try-import rebased "$NAME"
             lock "rebased stack's history"
