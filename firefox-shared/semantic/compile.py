@@ -8,6 +8,9 @@
 # inbuild.sh.  At the end, it says how long they took: in all, how much of the
 # jobs' time they used, how long the end had fewer than JOBS of them running,
 # and the slowest (with their CPU time and peak memory, from wait4).
+# Meanwhile, every 30 s, how many it has compiled ("Progress: ..." lines, which
+# the web server's import status shows; see mozsearch's
+# tools/src/try_import.rs's `StepFollower`).
 #
 # Usage: compile.py OUTDIR JOBS TUS   (TUS: a file of "DIRECTORY|SOURCE" lines;
 # see tu_source.py)
@@ -16,7 +19,7 @@ import os
 import subprocess
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tu_source import SOURCE_EXTENSIONS, tu_source
@@ -84,16 +87,30 @@ def run(tu):
     return tu, p.returncode, stderr, start, time.monotonic(), cpu, usage.ru_maxrss * 1024
 
 
+PROGRESS_SECONDS = 30
+
+
+def progress():
+    print(f"Progress: {len(results)} of {len(tus)} translation units compiled ({failed} failed)", flush=True)
+
+
 os.makedirs(outdir, exist_ok=True)
 failed = 0
 results = []
 started = time.monotonic()
+progress()
+reported = started
 with ThreadPoolExecutor(jobs) as pool:
-    for tu, code, stderr, start, end, cpu, rss in pool.map(run, tus):
+    # (As they finish; they start in order.)
+    for future in as_completed([pool.submit(run, tu) for tu in tus]):
+        tu, code, stderr, start, end, cpu, rss = future.result()
         if code:
             failed += 1
             print(f"FAILED ({code}): {tu}\n{stderr[-4000:]}", flush=True)
         results.append((end - start, cpu, rss, tu, start))
+        if time.monotonic() - reported >= PROGRESS_SECONDS:
+            progress()
+            reported = time.monotonic()
 wall = time.monotonic() - started
 cpu = sum(result[1] for result in results)
 # (They start in order, so after the last one starts, fewer than JOBS run.)

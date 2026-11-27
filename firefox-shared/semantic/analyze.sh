@@ -23,15 +23,18 @@ set -o pipefail # Check all commands in a pipeline
 # Its steps say when they start, and how long each took when it exits (see
 # ../step-times.sh); compile.py says how long the translation units took.
 #
-# As many pushes' analyses run at a time as the tree's try pushes' imports
-# (TRY_IMPORT_WORKERS, its try_import_workers; see mozsearch's
-# tools/src/try_import.rs), each in a slot of its own: a gecko worktree, a
+# As many pushes' analyses run at a time as the web server runs (its
+# TRY_IMPORT_WORKERS: its semantic queue's lanes, by default one and the small
+# lane's, or, for an import without phases, its try_import_workers; see
+# mozsearch's tools/src/try_import.rs's `Phase` and `Lane`), each in a slot of
+# its own: a gecko worktree, a
 # workspace (the objdir, from its pristine copy, and the push's directory),
 # mach's state, and the artifacts, for the build's sandbox (see inbuild.sh's
 # SEM_SLOT).  The first slot is SEM's own; the others, SEM/slots/N, are made
 # from it the first time they're needed (see make_slot).  Their builds share
-# the cores (with all but 8 each, at a lower priority than the web server's;
-# on 2026-11-19, a push's 3,534 translation units' 24 jobs used 6.2 GB).
+# the cores (with all but 8 each, or 4 in the small lane, at a lower priority
+# than the web server's; on 2026-11-19, a push's 3,534 translation units' 24
+# jobs used 6.2 GB).
 #
 # Usage: analyze.sh NAME REBASED, with try_import's hook environment (see
 # mozsearch's tools/src/try_import.rs): GIT_ROOT, INDEX_ROOT, CONFIG_FILE,
@@ -54,6 +57,13 @@ KEPT=$INDEX_ROOT/platform-analysis
 SLOTS=${TRY_IMPORT_WORKERS:-1}
 JOBS=$(nproc)
 JOBS=$(( JOBS > 9 ? JOBS - 8 : 1 ))
+# (Beside another, in the web server's small lane, a small push's: half of
+# the cores the others leave, 4 of 32; see mozsearch's tools/src/try_import.rs's
+# `Lane`.)
+if [[ ${TRY_SEMANTIC_LANE:-} == small ]]; then
+    JOBS=$(nproc)
+    JOBS=$(( JOBS > 9 ? 4 : 1 ))
+fi
 
 source "$HERE/../step-times.sh"
 trap 'end_steps semantic; if [[ -n ${PYTHON_PID:-} ]]; then kill "$PYTHON_PID" 2>/dev/null || true; fi' EXIT
