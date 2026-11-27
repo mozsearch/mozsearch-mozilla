@@ -77,8 +77,8 @@ SEMANTIC_STATE=$HISTORY_ROOT/try-imports/$NAME.semantic
 # ../firefox-shared/semantic/prepare.sh), and its state (atomically).
 predict_tus() {
     [[ -f "$INDEX_ROOT/semantic/deps-resolved.json" ]] || return 1
-    git -C "$GIT_ROOT" diff --name-only HEAD "$1" |
-        python3 -I "$CONFIG_REPO/firefox-shared/semantic/predict_tus.py" "$INDEX_ROOT/semantic/deps-resolved.json"
+    python3 -I "$CONFIG_REPO/firefox-shared/semantic/predict_tus.py" "$INDEX_ROOT/semantic/deps-resolved.json" \
+        --git "$GIT_ROOT" --rev "$1" --explain
 }
 write_state() {
     printf 'REBASED=%q\nALSO_REBASED=%q\nTUS=%q\n%s' "$2" "$3" "$4" "${5:-}" > "$1.tmp"
