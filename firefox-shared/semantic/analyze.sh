@@ -75,6 +75,12 @@ if [[ "$(cat "$SEM/ready" 2>/dev/null || true)" != "$INDEXED_GIT_REV" ]]; then
     "$HERE/prepare.sh" "$SEM" "$GIT_ROOT" "$(jq -r .moz_source_stamp "$INDEX_ROOT/target.json")"
     flock -s 8
 fi
+# (Only that, with SEMANTIC_PREPARE_ONLY, for predicting pushes' costs, which
+# needs the base's include map, before analyzing them; see
+# ../../firefox-try/import-try.)
+if [[ -n ${SEMANTIC_PREPARE_ONLY:-} ]]; then
+    exit 0
+fi
 
 # Its slot: the first free one, waiting for one if none is.
 SLOT=""

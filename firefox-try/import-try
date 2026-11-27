@@ -62,6 +62,89 @@ unlock() {
 # (The tree's checkout is a worktree of the shared bare repo.)
 SHARED_GIT=$(git -C "$GIT_ROOT" rev-parse --path-format=absolute --git-common-dir)
 
+# The import's phases, as the web server asks (TRY_IMPORT_PHASE; see
+# mozsearch's tools/src/try_import.rs's `Phase`): with "history", up to the
+# push's history's import, after which its review is there, leaving its
+# semantic analysis's state, with how many translation units it compiles
+# (TUS, by ../firefox-shared/semantic/predict_tus.py), in SEMANTIC_STATE, for
+# the server's semantic queue, which runs the cheapest first, few at a time,
+# with this hook's semantic phase, "semantic", only semantic_phase; without
+# it, both.
+PHASE=${TRY_IMPORT_PHASE:-}
+SEMANTIC_STATE=$HISTORY_ROOT/try-imports/$NAME.semantic
+# A push's predicted cost (see above), with the semantic base's include map,
+# if it's prepared (by the first analysis after each index; see
+# ../firefox-shared/semantic/prepare.sh), and its state (atomically).
+predict_tus() {
+    [[ -f "$INDEX_ROOT/semantic/deps-resolved.json" ]] || return 1
+    git -C "$GIT_ROOT" diff --name-only HEAD "$1" |
+        python3 -I "$CONFIG_REPO/firefox-shared/semantic/predict_tus.py" "$INDEX_ROOT/semantic/deps-resolved.json"
+}
+write_state() {
+    printf 'REBASED=%q\nALSO_REBASED=%q\nTUS=%q\n%s' "$2" "$3" "$4" "${5:-}" > "$1.tmp"
+    mv "$1.tmp" "$1"
+}
+semantic_phase() {
+    begin_step try-import semantic "$NAME"
+    if "$CONFIG_REPO/firefox-shared/semantic/analyze.sh" "$NAME" "$REBASED" 7>&-; then
+        if [[ -n "$ALSO_REBASED" ]]; then
+            begin_step try-import rebased "$NAME"
+            lock "rebased stack's history"
+            "$MOZSEARCH_PATH/scripts/import-try-rebased.sh" \
+                "$SHARED_GIT" "$HISTORY_ROOT" "$GIT_BRANCH" "$NAME" "$MAX_REVISIONS" \
+                "$CONFIG_REPO/firefox-disco/history" 7>&- ||
+                echo "WARNING: The push's rebased stack's import failed."
+            unlock
+        fi
+    else
+        echo "WARNING: The push's semantic analysis failed."
+    fi
+}
+if [[ $PHASE == semantic ]]; then
+    if [[ ! -f "$SEMANTIC_STATE" ]]; then
+        echo "ERROR: $NAME has no semantic analysis waiting."
+        exit 1
+    fi
+    . "$SEMANTIC_STATE"
+    # (If its history phase couldn't predict its cost, as before the base was
+    # prepared after a new index (ex: the pushes restored from the previous
+    # index's web server, which are imported at once): the base prepared
+    # (analyze.sh's SEMANTIC_PREPARE_ONLY), its cost and those of the other
+    # waiting analyses which weren't known, in their states; and if one of
+    # theirs is cheaper, it defers its analysis (mozsearch's
+    # tools/src/try_import.rs's `DEFERRED`), queued again, so that the
+    # cheapest runs first.)
+    if [[ -z "${TUS:-}" ]]; then
+        begin_step try-import predict "$NAME"
+        SEMANTIC_PREPARE_ONLY=1 "$CONFIG_REPO/firefox-shared/semantic/analyze.sh" "$NAME" "$REBASED" 7>&- ||
+            echo "WARNING: Preparing the semantic base failed."
+        TUS=$(predict_tus "$REBASED") || TUS=""
+        CHEAPER=""
+        while IFS= read -r -d '' OTHER; do
+            [[ "$OTHER" != "$SEMANTIC_STATE" ]] || continue
+            read -r OTHER_REBASED OTHER_ALSO OTHER_TUS < <(
+                . "$OTHER" && echo "$REBASED ${ALSO_REBASED:--} ${TUS:--}") || continue
+            if [[ "$OTHER_TUS" == - ]] && OTHER_TUS=$(predict_tus "$OTHER_REBASED"); then
+                [[ "$OTHER_ALSO" != - ]] || OTHER_ALSO=""
+                write_state "$OTHER" "$OTHER_REBASED" "$OTHER_ALSO" "$OTHER_TUS"
+            fi
+            if [[ -n "$TUS" && "$OTHER_TUS" =~ ^[0-9]+$ ]] && (( OTHER_TUS < TUS )); then
+                OTHER=${OTHER#"$HISTORY_ROOT/try-imports/"}
+                CHEAPER+="${OTHER%.semantic} ($OTHER_TUS) "
+            fi
+        done < <(find "$HISTORY_ROOT/try-imports" -name '*.semantic' -print0)
+        if [[ -n "$CHEAPER" ]]; then
+            write_state "$SEMANTIC_STATE" "$REBASED" "$ALSO_REBASED" "$TUS" "DEFERRED=1"$'\n'
+            echo "Its semantic analysis compiles $TUS translation units, so it's deferred, after the cheaper ones waiting: $CHEAPER"
+            exit 0
+        fi
+        echo "Its semantic analysis compiles ${TUS:-an unknown number of} translation units, no more than the others waiting."
+    fi
+    semantic_phase
+    rm -f "$SEMANTIC_STATE"
+    exit 0
+fi
+
 # (hg-edge, where hg.mozilla.org redirects.)
 TRY=https://hg-edge.mozilla.org/try
 known() {
@@ -246,18 +329,15 @@ PUSH_REVS="$IMPORT_REVS" "$MOZSEARCH_PATH/scripts/import-try-push.sh" \
 unlock
 
 if [[ -n "$REBASED" ]]; then
-    begin_step try-import semantic "$NAME"
-    if "$CONFIG_REPO/firefox-shared/semantic/analyze.sh" "$NAME" "$REBASED" 7>&-; then
-        if [[ -n "$ALSO_REBASED" ]]; then
-            begin_step try-import rebased "$NAME"
-            lock "rebased stack's history"
-            "$MOZSEARCH_PATH/scripts/import-try-rebased.sh" \
-                "$SHARED_GIT" "$HISTORY_ROOT" "$GIT_BRANCH" "$NAME" "$MAX_REVISIONS" \
-                "$CONFIG_REPO/firefox-disco/history" 7>&- ||
-                echo "WARNING: The push's rebased stack's import failed."
-            unlock
-        fi
+    if [[ $PHASE == history ]]; then
+        # (Its predicted cost: the translation units including the files its
+        # stack changes on the indexed revision, as analyze.sh selects them.)
+        # (Unknown, before the base is prepared; see the semantic phase.)
+        begin_step try-import predict "$NAME"
+        TUS=$(predict_tus "$REBASED") || TUS=""
+        write_state "$SEMANTIC_STATE" "$REBASED" "$ALSO_REBASED" "$TUS"
+        echo "Its semantic analysis is left for its semantic phase: ${TUS:-an unknown number of} translation units."
     else
-        echo "WARNING: The push's semantic analysis failed."
+        semantic_phase
     fi
 fi
