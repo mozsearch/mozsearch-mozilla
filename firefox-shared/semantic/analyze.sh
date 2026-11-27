@@ -292,7 +292,21 @@ fi
 # (On firefox at config8's 2026-11-06 revision, 4 files took 12.6 s, and
 # 134 files 17.2 s, 4.3 GB; 6,729 of the 4 files' 6,738 records were the
 # task's rust-analyzer's, the others with hovers' types the task's lacks.)
-if [ -x "$MOZSEARCH_PATH/scripts/try-analyze-rust.sh" ] && [ -f "$SLOT/workspace/rust-analyzer-replay.json" ]; then
+# (mozsearch's rust-analyzer, by its real path, for the sandbox: the first
+# on PATH which isn't rustup's proxy, which ~/.cargo/bin has before the nix
+# profile's (on config8's 2026-11-21 image), whose real path is rustup itself,
+# which isn't in the sandbox; on 2026-11-27, a push's Rust wasn't analyzed
+# for that.)
+RUST_ANALYZER=""
+for CANDIDATE in $(type -aP rust-analyzer); do
+    if [[ "$(basename "$(realpath "$CANDIDATE")")" != rustup ]]; then
+        RUST_ANALYZER=$(realpath "$CANDIDATE")
+        break
+    fi
+done
+if [[ -z $RUST_ANALYZER ]]; then
+    echo "WARNING: There's no rust-analyzer but rustup's proxy, so the push's Rust isn't analyzed."
+elif [ -x "$MOZSEARCH_PATH/scripts/try-analyze-rust.sh" ] && [ -f "$SLOT/workspace/rust-analyzer-replay.json" ]; then
     begin_step semantic rust "$NAME"
     try-rust-files "$CONFIG_FILE" "$TREE_NAME" "$SLOT/gecko" "$PUSH/changed.lst" > "$PUSH/rust-files"
     if [ -s "$PUSH/rust-files" ]; then
@@ -315,7 +329,7 @@ if [ -x "$MOZSEARCH_PATH/scripts/try-analyze-rust.sh" ] && [ -f "$SLOT/workspace
         # library's dependencies.)
         if "$HERE/inbuild.sh" "$SEM" --nix env CARGO=/builds/worker/fetches/rustc/bin/cargo \
             RUSTC=/builds/worker/fetches/rustc/bin/rustc CARGO_HOME=/builds/worker/.mozbuild/cargo-home \
-            CARGO_NET_OFFLINE=true "$(realpath "$(command -v rust-analyzer)")" \
+            CARGO_NET_OFFLINE=true "$RUST_ANALYZER" \
             scip . --config-path "$REPLAY" --only-files /builds/worker/workspace/push/rust-files \
             --output /builds/worker/workspace/push/rust.scip > "$PUSH/rust-analyzer.log" 2>&1; then
             "$MOZSEARCH_PATH/scripts/try-analyze-rust.sh" "$CONFIG_FILE" "$TREE_NAME" "$SLOT/gecko" \
