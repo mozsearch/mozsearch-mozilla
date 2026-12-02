@@ -457,10 +457,17 @@ if [ -d "$KEPT/linux64" ]; then
             fi
         done
         mkdir -p "$(dirname "tip/$file")"
-        merge-analyses "${parts[@]}" > "tip/$file"
+        merge-analyses $ALIASES_ARGS "${parts[@]}" > "tip/$file"
     }
+    # (With the tree's aliases of its identical generated files' symbols, as
+    # the kept analyses have each platform's; see
+    # ../collapse-generated-files.py's ALIASES.)
+    ALIASES_ARGS=
+    if [ -s "$INDEX_ROOT/generated-symbol-aliases.tsv" ]; then
+        ALIASES_ARGS="--aliases $INDEX_ROOT/generated-symbol-aliases.tsv"
+    fi
     export -f merge_platforms
-    export KEPT
+    export KEPT ALIASES_ARGS
     for dir in raw raw-android-aarch64 analysis-android-aarch64; do
         if [ -d "$PUSH/$dir" ]; then
             (cd "$PUSH/$dir" && find . -type f | sed 's#^\./##')

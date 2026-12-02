@@ -59,6 +59,20 @@ MERGE_CHUNK_BYTES = 256 << 20
 
 CONFIG_REPO = os.environ.get('CONFIG_REPO', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# The aliases of the identical generated files' location-hashed symbols (ex:
+# their macros'), which the clang plugin names by hashes of their locations
+# which, in generated files, include the platform: so a macro an identical
+# generated header defines (ex: XPIDL's nsINetworkLinkService.h's
+# NS_DNS_SUFFIX_LIST_UPDATED_TOPIC) has a symbol per platform, each of whose
+# searches finds only its platform's uses.  merge-analyses writes them
+# (`--generated-aliases`; see mozsearch's `merger::generated_symbol_aliases`),
+# each platform's symbol but linux64's (or the first platform's) an alias of
+# that one, and puts them in their place (`--aliases`) when it merges these
+# files' analyses, process-gecko-analysis.sh's of the others, and
+# semantic/analyze.sh's of try pushes', which this one, in the index root,
+# is kept for.
+ALIASES = 'generated-symbol-aliases.tsv'
+
 
 def normalize(path, unchanged=None):
     '''Normalize a copy as `dos2unix --quiet` and `sed --in-place -Ee
@@ -133,9 +147,27 @@ def collapse(generated, generated_dirs, analysis_dirs, to_merge):
     return log
 
 
-def merge_analyses(to_merge):
+def find_aliases(to_merge):
+    '''Write ALIASES, of the identical files' analyses' location-hashed
+    symbols (see ALIASES), before any of them is merged; returns whether it
+    did (merge-analyses before Part 848 didn't, nor does a tree without any
+    such symbols need them).'''
+    paths = ''.join(merged[len('analysis/'):] + '\n' for _, merged in to_merge)
+    env = dict(os.environ, RUST_LOG=os.environ.get('RUST_LOG', 'info'))
+    result = subprocess.run(['merge-analyses', '--generated-aliases', ALIASES], input=paths,
+                            text=True, check=False, env=env)
+    if result.returncode != 0:
+        print(f'merge-analyses --generated-aliases failed ({result.returncode}); merging without aliases')
+        if os.path.exists(ALIASES):
+            os.remove(ALIASES)
+        return False
+    return os.path.getsize(ALIASES) > 0
+
+
+def merge_analyses(to_merge, aliases):
     '''Merge the identical files' analyses, a chunk of them per
-    `merge-analyses --batch analysis`, as many at once as there are CPUs.'''
+    `merge-analyses --batch analysis`, as many at once as there are CPUs,
+    with the ALIASES, if `aliases`.'''
     chunks = []
     chunk, chunk_bytes = [], 0
     for size, merged in sorted(to_merge, reverse=True):
@@ -149,8 +181,8 @@ def merge_analyses(to_merge):
 
     def run(paths):
         env = dict(os.environ, RUST_LOG=os.environ.get('RUST_LOG', 'info'))
-        subprocess.run(['merge-analyses', '--batch', 'analysis'], input=''.join(p + '\n' for p in paths),
-                       text=True, check=True, env=env)
+        command = ['merge-analyses'] + (['--aliases', ALIASES] if aliases else []) + ['--batch', 'analysis']
+        subprocess.run(command, input=''.join(p + '\n' for p in paths), text=True, check=True, env=env)
 
     with ThreadPoolExecutor(max_workers=len(os.sched_getaffinity(0))) as pool:
         for _ in pool.map(run, chunks):
@@ -178,7 +210,10 @@ def main():
                 print(line)
     print(f'Collapsed {len(generated_files)} generated files in {time.monotonic() - start:.1f} s')
     start = time.monotonic()
-    merge_analyses(to_merge)
+    aliases = find_aliases(to_merge)
+    print(f'Found the aliases of the identical generated files\' symbols in {time.monotonic() - start:.1f} s')
+    start = time.monotonic()
+    merge_analyses(to_merge, aliases)
     print(f'Merged the analyses of {len(to_merge)} identical generated files in {time.monotonic() - start:.1f} s')
 
 

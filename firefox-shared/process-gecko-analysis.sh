@@ -48,7 +48,15 @@ sort analysis-dirs.list | uniq | sed -e 's#^#analysis/#' | xargs -r -d '\n' mkdi
 # (Each merge-analyses process merges a chunk of the files, each from the
 # analysis-* directories which have it, into analysis/: starting one per file,
 # ~250k for firefox, was most of the step's time.)
-sort analysis-files.list | uniq | parallel --pipe -N 500 --halt now,fail=1 "RUST_LOG=info merge-analyses --batch analysis"
+# (With the aliases of the identical generated files' location-hashed symbols,
+# ex: their macros', which collapse-generated-files.py found: a symbol per
+# platform of one definition, as the clang plugin's hashes of generated files'
+# locations include the platform; see its ALIASES.)
+ALIASES_ARGS=
+if [ -s generated-symbol-aliases.tsv ]; then
+    ALIASES_ARGS="--aliases generated-symbol-aliases.tsv"
+fi
+sort analysis-files.list | uniq | parallel --pipe -N 500 --halt now,fail=1 "RUST_LOG=info merge-analyses $ALIASES_ARGS --batch analysis"
 
 # Delete the generated-* and analysis-* directories, but retain the tarballs
 # for ease of investigation.  (The tarballs are still available from taskcluster
