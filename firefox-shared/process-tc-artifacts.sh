@@ -281,6 +281,14 @@ if [ "$MAPVERSION" != "5" ]; then
 fi
 sed --in-place -Ee "$NORMALIZE_EXPR" $PLATFORM.distinclude.map
 
+# And the tests' install manifest, if the build uploaded one, whose paths the
+# tools' crossref reads for files' platforms (see mozsearch's
+# `install_manifest_sources`).
+if [ -f $PLATFORM.test-files.map ]; then
+    dos2unix --quiet --force $PLATFORM.test-files.map
+    sed --in-place -Ee "$NORMALIZE_EXPR" $PLATFORM.test-files.map
+fi
+
 date
 
 # Special cases - buildid.h and mozilla-config.h show up in two places in a regular

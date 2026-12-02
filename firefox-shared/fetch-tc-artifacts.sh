@@ -88,6 +88,7 @@ if [[ -n $PREEXISTING_HG_REV && $PREEXISTING_HG_REV != $INDEXED_HG_REV ]]; then
     rm -f *.mozsearch-java-index.zip
     rm -f *.generated-files.tar.gz
     rm -f *.distinclude.map
+    rm -f *.test-files.map
     rm -f *.chrome-map.json
     rm -f gcFunctions.txt
     rm -f gcFunctions.txt.gz
@@ -188,6 +189,10 @@ for PLATFORM in ${GECKO_PLATFORMS:-linux64 linux64-opt macosx64 macosx64-aarch64
     echo "${CURL} ${TC_PREFIX}/target.generated-files.tar.gz -o ${PLATFORM}.generated-files.tar.gz" >> downloads.lst
     # Manifest for dist/include entries
     echo "${CURL} ${TC_PREFIX}/target.mozsearch-distinclude.map -o ${PLATFORM}.distinclude.map" >> downloads.lst
+    # Manifest for the tests the build's moz.build files register (their
+    # manifests, tests and support files), for files' platforms; builds
+    # before they uploaded it don't have one.
+    echo "${CURL} ${TC_PREFIX}/target.mozsearch-test-files.map -o ${PLATFORM}.test-files.map || true" >> downloads.lst
     # Mapping from chrome:// and resource:// URLs.
     echo "${CURL} ${TC_PREFIX}/chrome-map.json -o ${PLATFORM}.chrome-map.json || true" >> downloads.lst
 done # end PLATFORM loop
