@@ -64,8 +64,16 @@ if [[ "${HISTORY_FROM_ARCHIVES:-}" == "1" ]]; then
     popd
 fi
 
+# With --upload, the history is fully repacked before it's uploaded (below),
+# so mozsearch's scripts/build-history.py needn't roll up its packs once a tool
+# has processed every revision.
+FULL_REPACK_FOLLOWS=
+if [[ "$UPLOAD" == "yes" ]]; then
+    FULL_REPACK_FOLLOWS=1
+fi
 status "generating the forest and its history"
-HISTORY_STATUS_COMMAND=${AWS_ROOT:+$AWS_ROOT/set-status.py} \
+HISTORY_FULL_REPACK_FOLLOWS=$FULL_REPACK_FOLLOWS \
+    HISTORY_STATUS_COMMAND=${AWS_ROOT:+$AWS_ROOT/set-status.py} \
     $CONFIG_REPO/$TREE_NAME/update-history.sh
 
 if [[ "$UPLOAD" == "yes" ]]; then

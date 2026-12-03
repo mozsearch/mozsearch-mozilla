@@ -111,8 +111,16 @@ fi
 #
 # update-history.sh downloads the uploaded history unless $HISTORY_ROOT exists.
 mkdir -p "$HISTORY_ROOT"
+# With --upload, the history is fully repacked before it's uploaded (see
+# repack-history.sh), so mozsearch's scripts/build-history.py needn't roll up
+# its packs once a tool has processed every revision.
+FULL_REPACK_FOLLOWS=
+if [[ "$UPLOAD" == "yes" ]]; then
+    FULL_REPACK_FOLLOWS=1
+fi
 status "generating the history (start ${START:-from history/config.toml})"
-HISTORY_STATUS_COMMAND=${AWS_ROOT:+$AWS_ROOT/set-status.py} \
+HISTORY_FULL_REPACK_FOLLOWS=$FULL_REPACK_FOLLOWS \
+    HISTORY_STATUS_COMMAND=${AWS_ROOT:+$AWS_ROOT/set-status.py} \
     $CONFIG_REPO/firefox-disco/update-history.sh "main"
 
 if [[ "$UPLOAD" == "yes" ]]; then
