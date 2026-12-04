@@ -19,3 +19,10 @@ browser/extensions/webcompat
 !browser/extensions/webcompat/**/tests/**
 !browser/extensions/webcompat/**/moz.build
 !browser/extensions/webcompat/**/components.conf
+
+# And the Gradle projects under mobile/android (GeckoView, android-components,
+# Fenix, Focus, their samples and build plugins) build their source sets'
+# `src/main/` directories: their resources, assets and manifests, as well as
+# their Java and Kotlin (which Android's analyzed files' lists have).  (Not
+# their tests', `src/test/` and `src/androidTest/`, which no list has.)
+mobile/android/**/src/main
