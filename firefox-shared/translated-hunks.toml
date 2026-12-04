@@ -1,0 +1,69 @@
+# Hunks of the tree's files which the configuration (or mozsearch's semantic
+# mappings) translated by hand into what they assume, which
+# check-translated-hunks.py compares with the tree's when indexing (see
+# ../firefox-disco/build): when one has changed, or its file is gone, it warns
+# (and the indexing goes on, as what was translated is best-effort), with a
+# diff, so that we update the translation (`used_by`) and then `expected`.
+#
+# A hunk is the lines of `path` which `pattern` (a Python regular expression)
+# finds, without their leading and trailing whitespace (`expected` ignores
+# blank lines).
+
+[[hunks]]
+path = "mobile/android/android-components/components/feature/webcompat/build.gradle"
+pattern = 'exclude|from\(|into\(|topsrcdir|topobjdir|sources\.from'
+used_by = "firefox-shared/android-gradle-packaged.list (and process-tc-artifacts.sh's check of this file)"
+expected = '''
+spec.from(extensionDir.get()) {
+exclude "run.js"
+spec.from(generatedFilesDir.get())
+spec.into(outputDir.get().dir("extensions/webcompat"))
+spec.exclude "**/tests/**", "**/components.conf", "**/moz.build", "**/codegen.py", "**/data/interventions", "**/templates"
+def extension = "${gradle.mozconfig.topsrcdir}/browser/extensions/webcompat".toString()
+def generated = "${gradle.mozconfig.topobjdir}/mobile/android/webcompat_addon_generated_files".toString()
+sources.from(extension, generated)
+'''
+
+[[hunks]]
+path = "mobile/android/moz.build"
+pattern = 'webcompat|WebCompat|intervention'
+used_by = "firefox-shared/android-gradle-packaged.list"
+expected = '''
+include("/browser/extensions/webcompat/generate_files.mozbuild")
+include("/browser/extensions/webcompat/preprocessed_intervention_files.mozbuild")
+GenerateWebCompatAddonFiles(
+preprocessed_intervention_files,
+"/browser/extensions/webcompat/",
+"webcompat_addon_generated_files/",
+'''
+
+[[hunks]]
+path = "browser/extensions/webcompat/generate_files.mozbuild"
+pattern = 'def GenerateWebCompatAddonFiles|relsrcpath \+|script='
+used_by = "firefox-shared/android-gradle-packaged.list"
+expected = '''
+def GenerateWebCompatAddonFiles(preprocessed_interventions, relsrcpath="", outpath=""):
+script=relsrcpath + "codegen.py",
+relsrcpath + "run.js",
+relsrcpath + "data/interventions",
+relsrcpath + "codegen.py",
+'''
+
+# (services/common's `Observers`, which take the topic first.)
+[[hunks]]
+path = "services/common/observers.sys.mjs"
+pattern = '^\s*(add|remove|notify)\('
+used_by = "mozsearch's tools/languages/semantic_mappings/observer_topics_js.toml (its `Observers` rules)"
+expected = '''
+add(topic, callback, thisObject) {
+remove(topic, callback, thisObject) {
+notify(topic, subject, data) {
+'''
+
+[[hunks]]
+path = "services/sync/modules/util.sys.mjs"
+pattern = '^\s*Svc\.Obs\s*='
+used_by = "mozsearch's tools/languages/semantic_mappings/observer_topics_js.toml (its `Svc.Obs` receivers)"
+expected = '''
+Svc.Obs = Observers;
+'''

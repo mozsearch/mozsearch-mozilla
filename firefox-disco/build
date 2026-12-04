@@ -40,6 +40,15 @@ pushd $INDEX_ROOT
 $CONFIG_REPO/firefox-shared/process-gecko-analysis.sh
 popd
 
+# Warn (without failing) if the tree's files which the configuration translated
+# by hand have changed, ex: Android's Gradle build's copy of the webcompat
+# extension, for android-gradle-packaged.list (see
+# ../firefox-shared/translated-hunks.toml).  (firefox-disco's, which follows
+# mozilla-central, as other trees get the changes later.)
+"$CONFIG_REPO/firefox-shared/check-translated-hunks.py" "$FILES_ROOT" \
+    "$CONFIG_REPO/firefox-shared/translated-hunks.toml" ||
+    echo "WARNING: check-translated-hunks.py failed"
+
 echo "Waiting for build::scip-typescript for $TREE_NAME : $(date +"%Y-%m-%dT%H:%M:%S%z")"
 if ! wait $SCIP_TS_PID; then
     cat "$SCIP_TS_LOG"
