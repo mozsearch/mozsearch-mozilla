@@ -289,6 +289,19 @@ if [ -f $PLATFORM.test-files.map ]; then
     sed --in-place -Ee "$NORMALIZE_EXPR" $PLATFORM.test-files.map
 fi
 
+# And, for Android's platforms, the sources their Gradle builds package, which
+# their chrome maps don't have (see android-gradle-packaged.list), if this
+# tree's android-components copies the webcompat extension (older trees' had
+# their own).
+case "$PLATFORM" in
+    android-*)
+        WEBCOMPAT_GRADLE=$FILES_ROOT/mobile/android/android-components/components/feature/webcompat/build.gradle
+        if [ -f "$WEBCOMPAT_GRADLE" ] && grep -q "browser/extensions/webcompat" "$WEBCOMPAT_GRADLE"; then
+            cp "$(dirname "$0")/android-gradle-packaged.list" $PLATFORM.packaged.list
+        fi
+        ;;
+esac
+
 date
 
 # Special cases - buildid.h and mozilla-config.h show up in two places in a regular

@@ -89,6 +89,7 @@ if [[ -n $PREEXISTING_HG_REV && $PREEXISTING_HG_REV != $INDEXED_HG_REV ]]; then
     rm -f *.generated-files.tar.gz
     rm -f *.distinclude.map
     rm -f *.test-files.map
+    rm -f *.packaged.list
     rm -f *.chrome-map.json
     rm -f gcFunctions.txt
     rm -f gcFunctions.txt.gz

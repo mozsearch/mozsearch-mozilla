@@ -1,0 +1,20 @@
+# The sources Android's Gradle builds package which Gecko's build's chrome map
+# doesn't have, for files' platforms: process-tc-artifacts.sh writes this as
+# each Android platform's PLATFORM.packaged.list, which mozsearch's crossref
+# reads (see its `RepoIngestion::ingest_platforms`).  Paths or patterns (as
+# mozpack matches them: `*` within a part, `**` across parts, a directory
+# meaning its files), one per line, and, after `!`, patterns of files they
+# don't package after all.
+#
+# android-components' feature-webcompat copies the webcompat extension into its
+# assets (see mobile/android/android-components/components/feature/webcompat/
+# build.gradle's syncWebcompatExtension), but for run.js and its excludes,
+# with the files mobile/android/moz.build's GenerateWebCompatAddonFiles
+# generates from its interventions (data/interventions, with codegen.py and
+# templates) in their stead, so those count, as Android's builds package what
+# they make of them.  (Not its tests, moz.build files or components.conf.)
+browser/extensions/webcompat
+!browser/extensions/webcompat/run.js
+!browser/extensions/webcompat/**/tests/**
+!browser/extensions/webcompat/**/moz.build
+!browser/extensions/webcompat/**/components.conf
