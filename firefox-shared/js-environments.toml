@@ -14,6 +14,10 @@ load_globals = ["xpcshell", "js-shell"]
 # helpers (`global.assertEqArray = assertEqArray`,
 # `globalThis.assertDeepEq = ...`).
 unwrap = [
+  # (customElements.js, an arrow function called at once, `(() => { ...
+  # window.MozXULElement = MozXULElement; ... })()`, whose classes are the
+  # globals of the chrome documents it's loaded into.)
+  "toolkit/content/customElements.js",
   "testing/web-platform/tests/resources/*.js",
   "js/src/tests/shell.js",
   "js/src/tests/non262/**/shell.js",
@@ -170,16 +174,38 @@ lib = ["ESNext"]
 # analyzed in their globals: the main window, browser.xhtml, a browser window
 # (as browser-chrome tests' global is), and the other pages the build ships
 # (at chrome:// and resource:// URLs, by the chrome map), but tests'.
+#
+# A chrome XHTML or XUL document (a system-principal one) has
+# customElements.js first, which CustomElementsListener.sys.mjs loads into it
+# once its root element is inserted, and the custom elements' scripts it loads
+# (at once, and lazily, by their tags); HTML pages are mostly privileged
+# about: pages in content processes, which don't have it, and those which do
+# load it themselves (ex: aboutProcesses.html).
 [[documents]]
 name = "browser"
 include = ["browser/base/content/browser.xhtml"]
 global = "browser-window"
+prelude = ["chrome://global/content/customElements.js"]
 
 [[documents]]
 name = "chrome"
-include = ["**/*.xhtml", "**/*.html", "**/*.xul"]
+include = ["**/*.xhtml", "**/*.xul"]
 exclude = [
   "**/*.inc.xhtml",
+  "**/test/**",
+  "**/tests/**",
+  "testing/**",
+  "third_party/**",
+  "**/node_modules/**",
+]
+global = "chrome-window"
+shipped = true
+prelude = ["chrome://global/content/customElements.js"]
+
+[[documents]]
+name = "chrome"
+include = ["**/*.html"]
+exclude = [
   "**/*.inc.html",
   "**/test/**",
   "**/tests/**",
