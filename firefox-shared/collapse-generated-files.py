@@ -17,8 +17,13 @@
 #   redirection of merge-analyses' output made it).
 # - Otherwise each platform's copy, in PLATFORMS' order, is moved to
 #   objdir/__<platform>__/<file>, and its analysis to
-#   analysis/__GENERATED__/__<platform>__/<file>, stopping at the first
-#   platform which isn't optional and has no copy.
+#   analysis/__GENERATED__/__<platform>__/<file>, for each platform which has
+#   one.  (The shell script stopped at the first platform which wasn't
+#   optional and had none, as this did, so a file the platforms generated
+#   differently but which linux64, macosx64 or win64 didn't generate lost the
+#   later platforms' copies, or all of them: on config8's 2026-12-04 run, 12
+#   of firefox-disco's 10,523 generated files had none, and the tree's
+#   xpcom/reflect/xptinfo/xptdata.cpp only linux64's.)
 #
 # The shell script started ~25 processes per file (bash, dos2unix, sed and cmp
 # per copy, mkdir, mv, merge-analyses): firefox-disco's 10-11k generated files
@@ -43,8 +48,6 @@ from concurrent.futures import ThreadPoolExecutor
 PLATFORMS = ['linux64', 'linux64-opt', 'macosx64', 'macosx64-aarch64',
              'macosx64-aarch64-opt', 'win64', 'win64-opt', 'android-armv7',
              'android-aarch64', 'ios']
-OPTIONAL = {'linux64-opt', 'ios', 'macosx64-aarch64', 'macosx64-aarch64-opt',
-            'win64-opt', 'android-armv7', 'android-aarch64'}
 
 NORMALIZE_EXPR = 's#/builds/worker/checkouts/gecko/##g;s#z:/task_[0-9]*/build/src/##gI'
 
@@ -136,9 +139,7 @@ def collapse(generated, generated_dirs, analysis_dirs, to_merge):
     for platform in PLATFORMS:
         copy = f'generated-{platform}/{generated}'
         if not os.path.isfile(copy):
-            if platform in OPTIONAL:
-                continue
-            break
+            continue
         log.append(f'Taking generated file {generated} from {platform}')
         move_file(copy, f'objdir/__{platform}__/{generated}')
         analysis = f'analysis-{platform}/__GENERATED__/{generated}'
