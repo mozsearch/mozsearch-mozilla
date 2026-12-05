@@ -161,3 +161,31 @@ lib = ["ESNext", "WebWorker"]
 lib = ["ESNext", "WebWorker"]
 [globals.js-shell]
 lib = ["ESNext"]
+
+# Firefox's own documents, which aren't tests: its windows and pages, each an
+# environment of its scripts, through its `#include`s, and the scripts they
+# load into it, by the subscript loader and lazy script getters (see
+# mozsearch's `rules::DocumentRule`), so that their scripts (ex:
+# browser/base/content's browser-*.js, which no TypeScript project has) are
+# analyzed in their globals: the main window, browser.xhtml, a browser window
+# (as browser-chrome tests' global is), and the other pages the build ships
+# (at chrome:// and resource:// URLs, by the chrome map), but tests'.
+[[documents]]
+name = "browser"
+include = ["browser/base/content/browser.xhtml"]
+global = "browser-window"
+
+[[documents]]
+name = "chrome"
+include = ["**/*.xhtml", "**/*.html", "**/*.xul"]
+exclude = [
+  "**/*.inc.xhtml",
+  "**/*.inc.html",
+  "**/test/**",
+  "**/tests/**",
+  "testing/**",
+  "third_party/**",
+  "**/node_modules/**",
+]
+global = "chrome-window"
+shipped = true
