@@ -236,9 +236,8 @@ date
 # comments where we perform the copying.)
 export RUST_LOG=info
 scip-indexer \
-  "$CONFIG_FILE" \
-  "$TREE_NAME" \
-  --platform "$PLATFORM" \
+  --sources-dir "$GIT_ROOT" \
+  --target-dir "$INDEX_ROOT/analysis-$PLATFORM" \
   "objdir-$PLATFORM/rust.scip"
 
 date
@@ -246,9 +245,8 @@ date
 # Only android builds will have a java.scip
 if [ -f "objdir-$PLATFORM/java.scip" ]; then
   scip-indexer \
-    "$CONFIG_FILE" \
-    "$TREE_NAME" \
-    --platform "$PLATFORM" \
+    --sources-dir "$GIT_ROOT" \
+    --target-dir "$INDEX_ROOT/analysis-$PLATFORM" \
     "objdir-$PLATFORM/java.scip"
 
   date
