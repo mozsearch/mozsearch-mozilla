@@ -238,7 +238,6 @@ export RUST_LOG=info
 scip-indexer \
   "$CONFIG_FILE" \
   "$TREE_NAME" \
-  --subtree-root "." \
   --platform "$PLATFORM" \
   "objdir-$PLATFORM/rust.scip"
 
@@ -249,7 +248,6 @@ if [ -f "objdir-$PLATFORM/java.scip" ]; then
   scip-indexer \
     "$CONFIG_FILE" \
     "$TREE_NAME" \
-    --subtree-root "." \
     --platform "$PLATFORM" \
     "objdir-$PLATFORM/java.scip"
 
