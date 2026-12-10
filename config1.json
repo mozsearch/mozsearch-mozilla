@@ -76,7 +76,7 @@
         },
         "rust": {
           "scip_index_path": "$WORKING/mozsearch/rust.scip",
-          "subtree_root": "tools"
+          "subtree_root": ""
         }
       },
       "group": "Searchfox",
