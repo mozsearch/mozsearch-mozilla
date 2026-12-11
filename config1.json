@@ -27,12 +27,10 @@
       "scip_subtrees": {
         "python": {
           "scip_index_path": "$WORKING/firefox-main/python.scip",
-          "scip_index_path2": "$WORKING/firefox-main/python2.scip",
-          "subtree_root": ""
+          "scip_index_path2": "$WORKING/firefox-main/python2.scip"
         },
         "typescript": {
-          "scip_index_path": "$WORKING/firefox-main/typescript.scip",
-          "subtree_root": ""
+          "scip_index_path": "$WORKING/firefox-main/typescript.scip"
         }
       },
       "group": "Firefox",
@@ -71,12 +69,10 @@
       "codesearch_port": 8083,
       "scip_subtrees": {
         "python": {
-          "scip_index_path": "$WORKING/mozsearch/python.scip",
-          "subtree_root": ""
+          "scip_index_path": "$WORKING/mozsearch/python.scip"
         },
         "rust": {
-          "scip_index_path": "$WORKING/mozsearch/rust.scip",
-          "subtree_root": "tools"
+          "scip_index_path": "$WORKING/mozsearch/rust.scip"
         }
       },
       "group": "Searchfox",
