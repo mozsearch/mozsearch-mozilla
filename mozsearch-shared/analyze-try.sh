@@ -22,6 +22,8 @@ set -o pipefail # Check all commands in a pipeline
 #   scripts/try-analyze-rust.sh), as the tree's `rust` SCIP subtree.
 # - Its Python, by scip-python: the files it changes, with pyright's defaults,
 #   as the tree's (see mozsearch's scripts/try-analyze-python.sh).
+# - Its PHP, by php-indexer, if the tree's config directory analyzes it (ex:
+#   phabricator's php-analyze.sh): the PHP files it changes.
 # - Its TypeScript and JS, by scip-typescript, if the tree's config directory
 #   lists its projects (typescript-projects.sh; ex: lando's; see
 #   build-scip.sh): the files it changes (see mozsearch's
@@ -171,6 +173,20 @@ echo '{}' > "$WORK/pyrightconfig.json"
 "$MOZSEARCH_PATH/scripts/try-analyze-python.sh" "$CONFIG_FILE" "$TREE_NAME" "$FILES" \
     "$WORK/changed.lst" "$TIP" "$WORK/pyrightconfig.json" ||
     echo "WARNING: The push's Python analysis failed."
+
+# Its PHP, as the tree's, if its config directory analyzes it (see
+# ../phabricator/php-analyze.sh): the PHP files it changes, with all of its
+# files in the symbol table.
+if [ -x "$CONFIG_REPO/$TREE_NAME/php-analyze.sh" ]; then
+    echo "Performing semantic::php step for $NAME : $(date +"%Y-%m-%dT%H:%M:%S%z")"
+    { grep -E '\.(php|phtml)$' "$WORK/changed.lst" || true; } | while read -r FILE; do
+        if [ -f "$FILES/$FILE" ]; then echo "$FILE"; fi
+    done > "$WORK/php-files"
+    if [ -s "$WORK/php-files" ]; then
+        "$CONFIG_REPO/$TREE_NAME/php-analyze.sh" "$FILES" "$TIP" "$WORK/php-files" ||
+            echo "WARNING: The push's PHP analysis failed."
+    fi
+fi
 
 # Its TypeScript and JS, as the tree's (see build-scip.sh), if it has them.
 if [ -x "$CONFIG_REPO/$TREE_NAME/typescript-projects.sh" ]; then

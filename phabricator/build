@@ -4,6 +4,12 @@ set -x # Show commands
 set -eu # Errors/undefined vars are fatal
 set -o pipefail # Check all commands in a pipeline
 
-# See ../mozsearch-shared/build-scip.sh.
+# Phabricator's Rust (its codenav-analyzer, once it lands; see
+# ../mozsearch-shared/build-scip.sh) and its PHP (see php-analyze.sh), into
+# the index's analysis, which the indexing merges with the rest's.
 
 $CONFIG_REPO/mozsearch-shared/build-scip.sh
+
+echo "Performing build::php-indexer step for $TREE_NAME : $(date +"%Y-%m-%dT%H:%M:%S%z")"
+$CONFIG_REPO/$TREE_NAME/php-analyze.sh "$FILES_ROOT" "$INDEX_ROOT/analysis" ||
+    echo "WARNING: The tree's PHP analysis failed."
