@@ -27,7 +27,13 @@ PREEXISTING_HG_REV=$3
 # Want it to be an optional call that doesn't fail the build if the file isn't
 # there?  Then try:
 # ${CURL} url -o outut-location || true
-CURL=${CURL:-"curl -SsfL --compressed"}
+#
+# --retry 5: Retry transient failures (timeouts, and HTTP 408, 429 and 5xx
+# responses, but not, ex, 404s, which optional artifacts' downloads expect),
+# with exponential backoff: on 2026-12-13, Taskcluster answered one of
+# firefox-try's downloads (its android-aarch64 distinclude.map) with a 503,
+# which, as a setup's failure does, stopped config8's whole indexer.
+CURL=${CURL:-"curl -SsfL --compressed --retry 5"}
 
 # Rewrite REVISION to be a specific revision in case the "latest" pointer changes while
 # we're in the midst of downloading stuff. Using a specific revision id is safer.

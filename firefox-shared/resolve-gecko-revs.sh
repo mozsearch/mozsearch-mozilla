@@ -18,7 +18,8 @@ REVISION_ID=$2
 echo "Performing setup::resolve-gecko-revs step for $TREE_NAME : $(date +"%Y-%m-%dT%H:%M:%S%z")"
 
 REVISION="${REVISION_TREE}.${REVISION_ID}"
-CURL="curl -SsfL --compressed"
+# (Retrying transient failures; see fetch-tc-artifacts.sh.)
+CURL="curl -SsfL --compressed --retry 5"
 
 INDEX_NAME="gecko"
 if echo $REVISION_TREE | grep enterprise > /dev/null; then
