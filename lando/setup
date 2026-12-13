@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+
+set -x # Show commands
+set -eu # Errors/undefined vars are fatal
+set -o pipefail # Check all commands in a pipeline
+
+# The lando tree: Lando, which applies reviewed patches (ex: Phabricator's
+# revisions) and pushes them to Mozilla's repositories (mozilla-conduit/lando),
+# whose pull requests it imports for their reviews (see
+# ../mozsearch-shared/import-try.sh), at its main branch, with its
+# token-centric history (with ./history's configuration); see
+# ../mozsearch-shared/setup.sh.
+
+$CONFIG_REPO/mozsearch-shared/setup.sh main

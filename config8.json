@@ -5,7 +5,7 @@
   "instance_type": "m6id.8xlarge",
   "index_volume_gb": 600,
   "pipeline_trees": true,
-  "setup_groups": [["wubspecs"], ["firefox-disco"], ["firefox-try"], ["mozsearch-disco"], ["mozsearch-hyperblame"]],
+  "setup_groups": [["wubspecs"], ["firefox-disco"], ["firefox-try"], ["mozsearch-disco"], ["mozsearch-hyperblame"], ["phabricator"], ["moz-phab", "lando", "reviewer-selector"]],
 
   "trees": {
     "wubspecs": {
@@ -168,6 +168,109 @@
       "group_order": 2,
       "label": "mozsearch (hyperblame)",
       "help_indexed_langs": ["js", "idl", "cpp", "rs", "py"]
+    },
+    "phabricator": {
+      "priority": 750,
+      "on_error": "continue",
+      "cache": "everything",
+      "index_path": "$WORKING/phabricator",
+      "files_path": "$WORKING/phabricator/git",
+      "git_path": "$WORKING/phabricator/git",
+      "github_repo": "https://github.com/mozilla-conduit/phabricator",
+      "github_pull_requests": true,
+      "try_import_priority": 10,
+      "history_path": "$WORKING/phabricator/history",
+      "objdir_path": "$WORKING/phabricator/objdir",
+      "codesearch_path": "$WORKING/phabricator/livegrep.idx",
+      "codesearch_port": 8086,
+      "search_endpoint": "query",
+      "scip_subtrees": {},
+      "group": "Code review",
+      "group_order": 1,
+      "label": "Phabricator",
+      "help_indexed_langs": ["js"]
+    },
+    "moz-phab": {
+      "priority": 697,
+      "on_error": "continue",
+      "cache": "everything",
+      "index_path": "$WORKING/moz-phab",
+      "files_path": "$WORKING/moz-phab/git",
+      "git_path": "$WORKING/moz-phab/git",
+      "github_repo": "https://github.com/mozilla-conduit/review",
+      "github_pull_requests": true,
+      "try_import_priority": 10,
+      "history_path": "$WORKING/moz-phab/history",
+      "objdir_path": "$WORKING/moz-phab/objdir",
+      "codesearch_path": "$WORKING/moz-phab/livegrep.idx",
+      "codesearch_port": 8087,
+      "search_endpoint": "query",
+      "scip_subtrees": {
+        "python": {
+          "scip_index_path": "$WORKING/moz-phab/python.scip",
+          "subtree_root": ""
+        }
+      },
+      "group": "Code review",
+      "group_order": 2,
+      "label": "moz-phab",
+      "help_indexed_langs": ["py"]
+    },
+    "lando": {
+      "priority": 696,
+      "on_error": "continue",
+      "cache": "everything",
+      "index_path": "$WORKING/lando",
+      "files_path": "$WORKING/lando/git",
+      "git_path": "$WORKING/lando/git",
+      "github_repo": "https://github.com/mozilla-conduit/lando",
+      "github_pull_requests": true,
+      "try_import_priority": 10,
+      "history_path": "$WORKING/lando/history",
+      "objdir_path": "$WORKING/lando/objdir",
+      "codesearch_path": "$WORKING/lando/livegrep.idx",
+      "codesearch_port": 8088,
+      "search_endpoint": "query",
+      "scip_subtrees": {
+        "python": {
+          "scip_index_path": "$WORKING/lando/python.scip",
+          "subtree_root": ""
+        },
+        "typescript": {
+          "scip_index_path": "$WORKING/lando/typescript.scip",
+          "subtree_root": ""
+        }
+      },
+      "group": "Code review",
+      "group_order": 3,
+      "label": "Lando",
+      "help_indexed_langs": ["py", "js"]
+    },
+    "reviewer-selector": {
+      "priority": 695,
+      "on_error": "continue",
+      "cache": "everything",
+      "index_path": "$WORKING/reviewer-selector",
+      "files_path": "$WORKING/reviewer-selector/git",
+      "git_path": "$WORKING/reviewer-selector/git",
+      "github_repo": "https://github.com/mozilla-conduit/reviewer-selector",
+      "github_pull_requests": true,
+      "try_import_priority": 10,
+      "history_path": "$WORKING/reviewer-selector/history",
+      "objdir_path": "$WORKING/reviewer-selector/objdir",
+      "codesearch_path": "$WORKING/reviewer-selector/livegrep.idx",
+      "codesearch_port": 8089,
+      "search_endpoint": "query",
+      "scip_subtrees": {
+        "python": {
+          "scip_index_path": "$WORKING/reviewer-selector/python.scip",
+          "subtree_root": ""
+        }
+      },
+      "group": "Code review",
+      "group_order": 4,
+      "label": "reviewer-selector",
+      "help_indexed_langs": ["py"]
     }
   }
 }

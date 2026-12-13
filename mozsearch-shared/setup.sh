@@ -9,20 +9,22 @@ set -o pipefail # Check all commands in a pipeline
 # setups), with the token-centric history ("hyperblame", bug 1517978) rather
 # than the line blame (config1's mozsearch tree's), so that mozsearch's
 # contributors can use the hyperblame branch's searchfox on mozsearch itself
-# (and review its pull requests; see import-try.sh):
+# (and review its pull requests; see import-try.sh), or of another GitHub
+# repository like it (its tree's `github_repo`; ex: config8's phabricator and
+# the code review tools' trees, moz-phab, lando and reviewer-selector):
 # - The repository, cloned from GitHub (with its submodules) if the index
 #   doesn't have it, and otherwise updated to its branch's head.
 # - The history, downloaded (TREE_NAME-history.tar.lz4, which upload.sh
 #   uploads) if the index doesn't have it, else built from scratch (a few
 #   minutes for mozsearch's few thousand commits), and updated with the
-#   branch's new commits, with the history configuration of mozsearch's own
-#   tests' tree of it (tests/searchfox/history, which master doesn't have),
-#   and the commit index.
+#   branch's new commits, with the tree's history configuration (see
+#   history-config.sh), and the commit index.
 #
 # Usage: setup.sh BRANCH
 
 BRANCH=$1
 REPO=$(jq -r --arg tree "$TREE_NAME" '.trees[$tree].github_repo // "https://github.com/mozsearch/mozsearch"' "$CONFIG_FILE")
+. "$CONFIG_REPO/mozsearch-shared/history-config.sh"
 
 echo "Performing setup::clone step for $TREE_NAME : $(date +"%Y-%m-%dT%H:%M:%S%z")"
 if [ ! -d "$GIT_ROOT/.git" ]; then
@@ -56,8 +58,7 @@ for HISTORY_REPO in syntax timeline; do
         mozsearch-git init -q -b "$BRANCH" "$HISTORY_ROOT/$HISTORY_REPO"
     fi
 done
-$MOZSEARCH_PATH/scripts/build-history.py "$GIT_ROOT" "$HISTORY_ROOT" \
-    "$MOZSEARCH_PATH/tests/searchfox/history"
+$MOZSEARCH_PATH/scripts/build-history.py "$GIT_ROOT" "$HISTORY_ROOT" "$HISTORY_CONFIG"
 
 # The token journals' records sum to their tokens' instances (see
 # check-token-counts), which token-timeline:'s counts need.

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+
+set -x # Show commands
+set -eu # Errors/undefined vars are fatal
+set -o pipefail # Check all commands in a pipeline
+
+# The tree's try imports: its GitHub repository's pull requests (see
+# ../mozsearch-shared/import-try.sh).
+
+exec $CONFIG_REPO/mozsearch-shared/import-try.sh "$@"

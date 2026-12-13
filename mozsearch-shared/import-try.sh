@@ -4,9 +4,10 @@ set -x # Show commands
 set -eu # Errors/undefined vars are fatal
 set -o pipefail # Check all commands in a pipeline
 
-# The try imports of a tree of mozsearch's own repository which imports its
-# GitHub repository's pull requests (`github_pull_requests`; ex:
-# mozsearch-disco's, of master), for their reviews
+# The try imports of a tree of mozsearch's own repository (or of another
+# GitHub repository like it; see setup.sh) which imports its GitHub
+# repository's pull requests (`github_pull_requests`; ex: mozsearch-disco's,
+# of master, and phabricator's), for their reviews
 # (`/{tree}/review/github/NUMBER`; see mozsearch's tools/src/try_import.rs and
 # its web-server's `github_review_page`): pull request NUMBER (`github/NUMBER`),
 # its head fetched from the tree's GitHub repository (refs/pull/NUMBER/head),
@@ -39,7 +40,7 @@ set -o pipefail # Check all commands in a pipeline
 # environment.
 
 NAME=$1
-HISTORY_CONFIG=$MOZSEARCH_PATH/tests/searchfox/history
+. "$CONFIG_REPO/mozsearch-shared/history-config.sh"
 
 # (One import at a time writes the tree's repository and history; see
 # try_import.rs's TRY_IMPORT_LOCK.  Held for those steps only, not for the

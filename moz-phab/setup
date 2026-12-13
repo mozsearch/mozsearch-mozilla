@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+
+set -x # Show commands
+set -eu # Errors/undefined vars are fatal
+set -o pipefail # Check all commands in a pipeline
+
+# The moz-phab tree: moz-phab, Phabricator's command line tool for Mozilla
+# (mozilla-conduit/review; the tree is named after the tool, as "review" would
+# read as one of the tree's pages), whose pull requests it imports for their
+# reviews (see ../mozsearch-shared/import-try.sh), at its main branch, with its
+# token-centric history (with ./history's configuration); see
+# ../mozsearch-shared/setup.sh.
+
+$CONFIG_REPO/mozsearch-shared/setup.sh main

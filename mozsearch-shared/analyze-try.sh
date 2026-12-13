@@ -5,9 +5,10 @@ set -eu # Errors/undefined vars are fatal
 set -o pipefail # Check all commands in a pipeline
 
 # A pull request's (or git push's) semantic analysis, for a tree of
-# mozsearch's own repository (see import-try.sh, which runs this, and
-# mozsearch's tools/src/try_delta.rs), as firefox-try's of its try pushes
-# (see ../firefox-shared/semantic/analyze.sh): its stack rebased onto the
+# mozsearch's own repository, or of another GitHub repository like it (see
+# setup.sh; ex: config8's code review trees; see import-try.sh, which runs
+# this, and mozsearch's tools/src/try_delta.rs), as firefox-try's of its try
+# pushes (see ../firefox-shared/semantic/analyze.sh): its stack rebased onto the
 # indexed revision (REBASED; see mozsearch's scripts/rebase-try-push.sh),
 # analyzed as build.sh and the indexing analyze the tree, for the files whose
 # analysis it can change:
@@ -21,6 +22,11 @@ set -o pipefail # Check all commands in a pipeline
 #   scripts/try-analyze-rust.sh), as the tree's `rust` SCIP subtree.
 # - Its Python, by scip-python: the files it changes, with pyright's defaults,
 #   as the tree's (see mozsearch's scripts/try-analyze-python.sh).
+# - Its TypeScript and JS, by scip-typescript, if the tree's config directory
+#   lists its projects (typescript-projects.sh; ex: lando's; see
+#   build-scip.sh): the files it changes (see mozsearch's
+#   scripts/try-analyze-typescript.sh), before its web analyses, which leave
+#   those out.
 # - Its web analyses (its JS's, pages' and stylesheets') and the rest of its
 #   files', and its analysis' URLs and GC, as the tree's (see mozsearch's
 #   scripts/try-analyze-web.sh and try-analyze-rest.sh).
@@ -114,8 +120,15 @@ fi
 # as build.sh's of the tools (its paths absolute, as rust-analyzer's root is
 # the tools', whose files the list's paths aren't relative to), with cargo's
 # jobs and rust-analyzer's threads limited too.
+# (Only for a tree with a `rust` SCIP subtree, whose index has its Rust's
+# analysis: not, ex, phabricator's, whose pull request 187 adds a Rust crate.)
 echo "Performing semantic::rust step for $NAME : $(date +"%Y-%m-%dT%H:%M:%S%z")"
-try-rust-files "$CONFIG_FILE" "$TREE_NAME" "$FILES" "$WORK/changed.lst" > "$WORK/rust-files"
+if [ -n "$(jq -r --arg tree "$TREE_NAME" '.trees[$tree].scip_subtrees.rust // empty' "$CONFIG_FILE")" ]; then
+    try-rust-files "$CONFIG_FILE" "$TREE_NAME" "$FILES" "$WORK/changed.lst" > "$WORK/rust-files"
+else
+    echo "The tree's Rust isn't analyzed."
+    : > "$WORK/rust-files"
+fi
 # (mozsearch's, the first on PATH which isn't rustup's proxy, which
 # ~/.cargo/bin has before the nix profile's on the web servers; see
 # ../firefox-shared/semantic/analyze.sh.)
@@ -152,6 +165,17 @@ echo '{}' > "$WORK/pyrightconfig.json"
 "$MOZSEARCH_PATH/scripts/try-analyze-python.sh" "$CONFIG_FILE" "$TREE_NAME" "$FILES" \
     "$WORK/changed.lst" "$TIP" "$WORK/pyrightconfig.json" ||
     echo "WARNING: The push's Python analysis failed."
+
+# Its TypeScript and JS, as the tree's (see build-scip.sh), if it has them.
+if [ -x "$CONFIG_REPO/$TREE_NAME/typescript-projects.sh" ]; then
+    echo "Performing semantic::typescript step for $NAME : $(date +"%Y-%m-%dT%H:%M:%S%z")"
+    mkdir -p "$WORK/typescript-config"
+    "$CONFIG_REPO/$TREE_NAME/typescript-projects.sh" "$FILES" "$WORK/typescript-config" \
+        > "$WORK/typescript-projects"
+    "$MOZSEARCH_PATH/scripts/try-analyze-typescript.sh" "$CONFIG_FILE" "$TREE_NAME" "$FILES" \
+        "$WORK/typescript-projects" "$WORK/changed.lst" "$TIP" ||
+        echo "WARNING: The push's TypeScript analysis failed."
+fi
 
 # Its web analyses, as the tree's: its JS's and pages' markup's, and its
 # stylesheets'.

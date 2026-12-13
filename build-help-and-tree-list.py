@@ -32,7 +32,7 @@ import re
 columns = [
     ['Firefox'],
     ['Firefox other', 'Thunderbird'],
-    ['Searchfox', 'MinGW', 'Other'],
+    ['Searchfox', 'Code review', 'MinGW', 'Other'],
 ]
 
 langs = ['js', 'idl', 'cpp', 'rs', 'java', 'py']
