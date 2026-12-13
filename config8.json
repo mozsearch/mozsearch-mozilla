@@ -184,11 +184,16 @@
       "codesearch_path": "$WORKING/phabricator/livegrep.idx",
       "codesearch_port": 8086,
       "search_endpoint": "query",
-      "scip_subtrees": {},
+      "scip_subtrees": {
+        "rust": {
+          "scip_index_path": "$WORKING/phabricator/rust.scip",
+          "subtree_root": "moz-extensions/tools/codenav-analyzer"
+        }
+      },
       "group": "Code review",
       "group_order": 1,
       "label": "Phabricator",
-      "help_indexed_langs": ["js"]
+      "help_indexed_langs": ["js", "rs"]
     },
     "moz-phab": {
       "priority": 697,

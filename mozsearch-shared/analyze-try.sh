@@ -121,7 +121,7 @@ fi
 # the tools', whose files the list's paths aren't relative to), with cargo's
 # jobs and rust-analyzer's threads limited too.
 # (Only for a tree with a `rust` SCIP subtree, whose index has its Rust's
-# analysis: not, ex, phabricator's, whose pull request 187 adds a Rust crate.)
+# analysis: not, ex, lando's.)
 echo "Performing semantic::rust step for $NAME : $(date +"%Y-%m-%dT%H:%M:%S%z")"
 if [ -n "$(jq -r --arg tree "$TREE_NAME" '.trees[$tree].scip_subtrees.rust // empty' "$CONFIG_FILE")" ]; then
     try-rust-files "$CONFIG_FILE" "$TREE_NAME" "$FILES" "$WORK/changed.lst" > "$WORK/rust-files"
@@ -144,6 +144,12 @@ if [ -s "$WORK/rust-files" ] && [ -z "$RUST_ANALYZER" ]; then
 elif [ -s "$WORK/rust-files" ]; then
     RUST_ROOT=$(jq -r --arg tree "$TREE_NAME" '.trees[$tree].scip_subtrees.rust.subtree_root // ""' "$CONFIG_FILE")
     sed "s#^#$FILES/#" "$WORK/rust-files" > "$WORK/rust-files.abs"
+    # (As build-scip.sh prepares a crate, ex: phabricator's grammar
+    # dependency, in the push's files, which are a copy.)
+    if [ -x "$CONFIG_REPO/$TREE_NAME/rust-prepare.sh" ]; then
+        "$CONFIG_REPO/$TREE_NAME/rust-prepare.sh" "$FILES/$RUST_ROOT" ||
+            echo "WARNING: rust-prepare.sh failed for the push's Rust crate."
+    fi
     printf '{ "rust-analyzer.server.extraEnv": { "CARGO_TARGET_DIR": "%s" } }\n' "$WS/cargo-target" \
         > "$WORK/rust-analyzer.json"
     if (cd "$FILES" && CARGO_BUILD_JOBS=$JOBS CARGO_TARGET_DIR=$WS/cargo-target \
