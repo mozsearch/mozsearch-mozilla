@@ -58,7 +58,12 @@ for HISTORY_REPO in syntax timeline; do
         mozsearch-git init -q -b "$BRANCH" "$HISTORY_ROOT/$HISTORY_REPO"
     fi
 done
-$MOZSEARCH_PATH/scripts/build-history.py "$GIT_ROOT" "$HISTORY_ROOT" "$HISTORY_CONFIG"
+# (HISTORY_STATUS_COMMAND can name a command to report its progress to, ex: an
+# indexer's, which puts it in the instance's status tag; see build-history.py's
+# --status-command.)
+$MOZSEARCH_PATH/scripts/build-history.py \
+    ${HISTORY_STATUS_COMMAND:+--status-command "$HISTORY_STATUS_COMMAND"} \
+    "$GIT_ROOT" "$HISTORY_ROOT" "$HISTORY_CONFIG"
 
 # The token journals' records sum to their tokens' instances (see
 # check-token-counts), which token-timeline:'s counts need.
