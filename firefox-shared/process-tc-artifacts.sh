@@ -139,6 +139,18 @@ done
 # leave the generated-$PLATFORM directory
 popd
 
+# And the analysis files of the build scripts' generated files, which the
+# clang plugin wrote at the paths where the builds generated them (ex: swgl's
+# shaders, translated to C++), so that they stay with their sources: otherwise
+# they're left without a source, and their pages without their analysis.
+if [ -d "analysis-$PLATFORM/__GENERATED__/$RUST_PLATFORM" ]; then
+  pushd analysis-$PLATFORM/__GENERATED__
+  find "$RUST_PLATFORM" -type f | sed -nEe "$PATH_TRANSFORM" | while read -r source target; do
+    move_file "$source" "$target"
+  done
+  popd
+fi
+
 date
 
 # If we have per-platform rustlib src/analysis data, unpack those as well.
