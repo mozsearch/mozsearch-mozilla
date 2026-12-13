@@ -79,8 +79,11 @@ date
 #
 # These will look like:
 #   x86_64-unknown-linux-gnu/debug/build/cranelift-codegen-17ba72a9572695af/out/binemit-x86.rs
+# or, with cargo's newer build directory layout (firefox-main's, with
+# Rust 1.100), each unit in its own directory:
+#   x86_64-unknown-linux-gnu/debug/build/cranelift-codegen/17ba72a9572695af/out/binemit-x86.rs
 # which can be generalized to:
-#   ${RUST_PLATFORM}/${BUILD_TYPE}/build/${CRATE_NAME}-${CRATE_HASH}/out/${FILE_PATH}
+#   ${RUST_PLATFORM}/${BUILD_TYPE}/build/${CRATE_NAME}[-/]${CRATE_HASH}/out/${FILE_PATH}
 # and which we want to end up with the following path scheme inside this
 # platform specific directory:
 #   __RUST_BUILD_SCRIPT__/${CRATE_NAME}/${FILE_PATH}
@@ -123,7 +126,9 @@ function move_file {
 # oneself in the foot when adding quoting.
 #
 # note that we use "p" to print the output which would not otherwise appear.
-PATH_TRANSFORM="s#^(${RUST_PLATFORM}/(debug|release)/build/([^/]+)-[0-9a-f]+/out/(.+))\$#\1 __RUST_BUILD_SCRIPT__/\3/\4#p"
+# (The hash is 16 hex digits, which a crate name's last part, after a "-",
+# followed by "/out/", isn't.)
+PATH_TRANSFORM="s#^(${RUST_PLATFORM}/(debug|release)/build/([^/]+)[-/][0-9a-f]{16}/out/(.+))\$#\1 __RUST_BUILD_SCRIPT__/\3/\4#p"
 # -n: Causes no output except the "p" for print directive in the expression.
 # -E: extended regexps, don't have to backslash escape things like `+`
 # -e: The actual expression to run
@@ -216,7 +221,7 @@ NORMALIZE_EXPR+=';s#z:[/\\]+task_[0-9]*[/\\]+workspace[/\\]+obj-build[/\\]+#__GE
 # we leverage the fact that we can mix types of quoting.  '"quoted"'"$FOO" is
 # effectively the same as "\"quoted\"$foo" but we don't need to escape the
 # quotes.  We wrap everything but "${RUST_PLATFORM}" in single-quotes below.
-NORMALIZE_EXPR+=';s#:"__GENERATED__/'"${RUST_PLATFORM}"'/(debug|release)/build/([^/]+)-[0-9a-f]+/out/([^"]+)"#:"__GENERATED__/__RUST_BUILD_SCRIPT__/\2/\3"#g'
+NORMALIZE_EXPR+=';s#:"__GENERATED__/'"${RUST_PLATFORM}"'/(debug|release)/build/([^/]+)[-/][0-9a-f]{16}/out/([^"]+)"#:"__GENERATED__/__RUST_BUILD_SCRIPT__/\2/\3"#g'
 
 # We use -E in order to get extended regexp support, which is necessary to be
 # able to use "+" without escaping it with a (single) backslash.

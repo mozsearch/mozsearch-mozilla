@@ -126,16 +126,10 @@ if ! grep -q '"reason":"compiler-artifact"' "$SEM/workspace/cargo-check.json"; t
 fi
 jq '.cargo.buildScripts.overrideCommand = ["cat", "/builds/worker/workspace/cargo-check.json"]
     | del(.check)' "$SEM/workspace/rust-analyzer.json" > "$SEM/workspace/rust-analyzer-replay.json"
-# (Only what rust-analyzer reads of its outputs: the proc macros' libraries,
-# without their debug info, and the build scripts' OUT_DIRs, rather than all
-# of it, in the objdir and its pristine copy: 184 MB rather than 4.5 GB, on
-# firefox at config8's 2026-11-06 revision.  A push changing them checks
-# its crates from scratch.)
-(cd "$SEM/workspace/obj-build/debug" &&
-    find deps -name '*.so' -exec strip --strip-debug {} + &&
-    find deps -type f ! -name '*.so' -delete &&
-    find build -mindepth 2 -maxdepth 2 ! -name out -exec rm -rf {} + &&
-    rm -rf .fingerprint incremental)
+# (Only what rust-analyzer reads of its outputs, in the objdir and its
+# pristine copy: the proc macros' libraries and the build scripts' OUT_DIRs,
+# by cargo check's messages, as cargo's build directory's layout changed.)
+python3 -I "$HERE/prune_cargo_outputs.py" "$SEM/workspace/obj-build" "$SEM/workspace/cargo-check.json"
 # (And the standard library's dependencies, in a cargo home of the
 # workspace's, for rust-analyzer's `cargo metadata` of its sources, without
 # which its crates aren't loaded, since pushes' analyses are offline; the task
