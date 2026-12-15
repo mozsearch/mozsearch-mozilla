@@ -68,12 +68,30 @@ fi
 mkdir -p $SHARED_ROOT
 pushd $SHARED_ROOT
 
+# Download one of the shared archives (ex: firefox-shared-git.tar.lz4),
+# retrying: the production indexers upload new ones right after their setups
+# (see firefox-main/upload), and a download that they overlap fails with
+# "PreconditionFailed", as the object changed under it (ex: config8's
+# 2026-12-15 04:16 UTC run, during release1's daily 04:00 run).
+download_archive() {
+    local NAME=$1
+    for ATTEMPT in 1 2 3; do
+        if aws s3 cp "s3://searchfox.repositories/$NAME" . --no-sign-request; then
+            return 0
+        fi
+        rm -f "$NAME"
+        echo "Downloading $NAME failed (attempt $ATTEMPT); retrying in 60 s."
+        sleep 60
+    done
+    aws s3 cp "s3://searchfox.repositories/$NAME" . --no-sign-request
+}
+
 echo "Performing setup::download-git step for $TREE_NAME : $(date +"%Y-%m-%dT%H:%M:%S%z")"
 
 if [ ! -d git ]; then
     # firefox-shared/git comes from firefox-shared-git.tar.lz4
     if [[ ! -f "firefox-shared-git.tar.lz4" ]]; then
-        aws s3 cp s3://searchfox.repositories/firefox-shared-git.tar.lz4 . --no-sign-request
+        download_archive firefox-shared-git.tar.lz4
     fi
     lz4 -dc firefox-shared-git.tar.lz4 | tar -x
     rm firefox-shared-git.tar.lz4
@@ -91,7 +109,7 @@ else
     if [ ! -d blame ]; then
         # firefox-shared/blame comes from firefox-shared-blame.tar.lz4
         if [[ ! -f "firefox-shared-blame.tar.lz4" ]]; then
-            aws s3 cp s3://searchfox.repositories/firefox-shared-blame.tar.lz4 . --no-sign-request
+            download_archive firefox-shared-blame.tar.lz4
         fi
         lz4 -dc firefox-shared-blame.tar.lz4 | tar -x
         rm firefox-shared-blame.tar.lz4
@@ -107,7 +125,7 @@ echo "Performing setup::download-oldgit step for $TREE_NAME : $(date +"%Y-%m-%dT
 if [ ! -d oldgit ]; then
     # firefox-shared/oldgit comes from firefox-shared-oldgit.tar.lz4
     if [[ ! -f "firefox-shared-oldgit.tar.lz4" ]]; then
-        aws s3 cp s3://searchfox.repositories/firefox-shared-oldgit.tar.lz4 . --no-sign-request
+        download_archive firefox-shared-oldgit.tar.lz4
     fi
     lz4 -dc firefox-shared-oldgit.tar.lz4 | tar -x
     rm firefox-shared-oldgit.tar.lz4
