@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+
+set -x # Show commands
+set -eu # Errors/undefined vars are fatal
+set -o pipefail # Check all commands in a pipeline
+
+# The lrv tree: lrv, a local review UI for unified diffs, ex: an AI agent's
+# changes, whose reviewers' comments go back to the agent (padenot/lrv), whose
+# pull requests it imports for their reviews (see
+# ../mozsearch-shared/import-try.sh), at its main branch, with its
+# token-centric history (with ./history's configuration); see
+# ../mozsearch-shared/setup.sh.
+
+$CONFIG_REPO/mozsearch-shared/setup.sh main

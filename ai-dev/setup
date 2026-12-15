@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+
+set -x # Show commands
+set -eu # Errors/undefined vars are fatal
+set -o pipefail # Check all commands in a pipeline
+
+# The ai-dev tree: Mozilla's monorepo of AI and machine learning tools for
+# software engineering, bugbug and Hackbot's agents, services and libraries
+# (mozilla/ai-dev), whose pull requests it imports for their reviews (see
+# ../mozsearch-shared/import-try.sh), at its master branch, with its
+# token-centric history (with ./history's configuration); see
+# ../mozsearch-shared/setup.sh.
+
+$CONFIG_REPO/mozsearch-shared/setup.sh master

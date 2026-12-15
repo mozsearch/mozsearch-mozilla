@@ -9,9 +9,12 @@ set -o pipefail # Check all commands in a pipeline
 # moz-phab, lando and reviewer-selector), for the SCIP subtrees its config has
 # (`scip_subtrees`), as mozsearch's own trees' build.sh indexes theirs, and as
 # their try pushes' semantic analyses do (see analyze-try.sh):
-# - `python`: its Python, with scip-python, with its pyright configuration
-#   (a pyrightconfig.json, or its pyproject.toml's [tool.pyright]) or else
-#   pyright's defaults, as the "python" project.
+# - `python`: its Python, with scip-python, as the "python" project, with the
+#   pyright configuration which its config directory's python-configs.sh, if
+#   it has one, writes in the checkout (__searchfox_pyright.json, removed
+#   after; ex: ai-dev's, a uv workspace's members as execution environments),
+#   or else its own (a pyrightconfig.json, or its pyproject.toml's
+#   [tool.pyright]), or else pyright's defaults.
 # - `typescript`: its TypeScript and JS, with scip-typescript, with the
 #   projects which its config directory's typescript-projects.sh lists (ex:
 #   lando's, whose own tsconfig extends a package which its checkout doesn't
@@ -31,7 +34,14 @@ SUBTREES=$(jq -r --arg tree "$TREE_NAME" '.trees[$tree].scip_subtrees // {} | ke
 if grep -qx python <<< "$SUBTREES"; then
     echo "Performing build::scip-python step for $TREE_NAME : $(date +"%Y-%m-%dT%H:%M:%S%z")"
     cd "$FILES_ROOT"
-    scip-python index --show-progress-rate-limit 0 --project-name python --output "$INDEX_ROOT/python.scip"
+    PYRIGHT_CONFIG=()
+    if [ -x "$CONFIG_REPO/$TREE_NAME/python-configs.sh" ]; then
+        "$CONFIG_REPO/$TREE_NAME/python-configs.sh" "$FILES_ROOT"
+        PYRIGHT_CONFIG=(--config __searchfox_pyright.json)
+    fi
+    scip-python index --show-progress-rate-limit 0 --project-name python "${PYRIGHT_CONFIG[@]}" \
+        --output "$INDEX_ROOT/python.scip"
+    rm -f "$FILES_ROOT/__searchfox_pyright.json"
 fi
 
 if grep -qx typescript <<< "$SUBTREES"; then

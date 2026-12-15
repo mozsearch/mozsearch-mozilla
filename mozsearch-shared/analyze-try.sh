@@ -166,10 +166,16 @@ elif [ -s "$WORK/rust-files" ]; then
     fi
 fi
 
-# Its Python, as the tree's (scip-python, without a configuration of its
-# own: pyright's defaults).
+# Its Python, as the tree's (scip-python, with the configuration its config
+# directory's python-configs.sh writes for the push's files, if it has one
+# (see build-scip.sh), or else pyright's defaults).
 echo "Performing semantic::python step for $NAME : $(date +"%Y-%m-%dT%H:%M:%S%z")"
-echo '{}' > "$WORK/pyrightconfig.json"
+if [ -x "$CONFIG_REPO/$TREE_NAME/python-configs.sh" ]; then
+    "$CONFIG_REPO/$TREE_NAME/python-configs.sh" "$FILES"
+    mv "$FILES/__searchfox_pyright.json" "$WORK/pyrightconfig.json"
+else
+    echo '{}' > "$WORK/pyrightconfig.json"
+fi
 "$MOZSEARCH_PATH/scripts/try-analyze-python.sh" "$CONFIG_FILE" "$TREE_NAME" "$FILES" \
     "$WORK/changed.lst" "$TIP" "$WORK/pyrightconfig.json" ||
     echo "WARNING: The push's Python analysis failed."

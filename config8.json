@@ -5,7 +5,7 @@
   "instance_type": "m6id.8xlarge",
   "index_volume_gb": 600,
   "pipeline_trees": true,
-  "setup_groups": [["wubspecs"], ["firefox-disco"], ["firefox-try"], ["mozsearch-disco"], ["mozsearch-hyperblame"], ["phabricator"], ["moz-phab", "lando", "reviewer-selector"]],
+  "setup_groups": [["wubspecs"], ["firefox-disco"], ["firefox-try"], ["mozsearch-disco"], ["mozsearch-hyperblame"], ["phabricator"], ["moz-phab", "lando", "reviewer-selector", "lrv"], ["ai-dev"]],
 
   "trees": {
     "wubspecs": {
@@ -276,6 +276,66 @@
       "group_order": 4,
       "label": "reviewer-selector",
       "help_indexed_langs": ["py"]
+    },
+    "lrv": {
+      "priority": 694,
+      "on_error": "continue",
+      "cache": "everything",
+      "index_path": "$WORKING/lrv",
+      "files_path": "$WORKING/lrv/git",
+      "git_path": "$WORKING/lrv/git",
+      "github_repo": "https://github.com/padenot/lrv",
+      "github_pull_requests": true,
+      "try_import_priority": 10,
+      "history_path": "$WORKING/lrv/history",
+      "objdir_path": "$WORKING/lrv/objdir",
+      "codesearch_path": "$WORKING/lrv/livegrep.idx",
+      "codesearch_port": 8090,
+      "search_endpoint": "query",
+      "scip_subtrees": {
+        "rust": {
+          "scip_index_path": "$WORKING/lrv/rust.scip",
+          "subtree_root": ""
+        },
+        "typescript": {
+          "scip_index_path": "$WORKING/lrv/typescript.scip",
+          "subtree_root": ""
+        }
+      },
+      "group": "Code review",
+      "group_order": 5,
+      "label": "lrv",
+      "help_indexed_langs": ["rs", "js"]
+    },
+    "ai-dev": {
+      "priority": 693,
+      "on_error": "continue",
+      "cache": "everything",
+      "index_path": "$WORKING/ai-dev",
+      "files_path": "$WORKING/ai-dev/git",
+      "git_path": "$WORKING/ai-dev/git",
+      "github_repo": "https://github.com/mozilla/ai-dev",
+      "github_pull_requests": true,
+      "try_import_priority": 10,
+      "history_path": "$WORKING/ai-dev/history",
+      "objdir_path": "$WORKING/ai-dev/objdir",
+      "codesearch_path": "$WORKING/ai-dev/livegrep.idx",
+      "codesearch_port": 8091,
+      "search_endpoint": "query",
+      "scip_subtrees": {
+        "python": {
+          "scip_index_path": "$WORKING/ai-dev/python.scip",
+          "subtree_root": ""
+        },
+        "typescript": {
+          "scip_index_path": "$WORKING/ai-dev/typescript.scip",
+          "subtree_root": ""
+        }
+      },
+      "group": "Other",
+      "group_order": 1,
+      "label": "ai-dev",
+      "help_indexed_langs": ["py", "js"]
     }
   }
 }
