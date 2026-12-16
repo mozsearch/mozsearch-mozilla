@@ -5,6 +5,7 @@
   "instance_type": "m6id.8xlarge",
   "index_volume_gb": 600,
   "pipeline_trees": true,
+  "lando_url": "https://lando.moz.tools",
   "setup_groups": [["wubspecs"], ["firefox-disco"], ["firefox-try"], ["mozsearch-disco"], ["mozsearch-hyperblame"], ["phabricator"], ["moz-phab", "lando", "reviewer-selector", "lrv"], ["ai-dev"]],
 
   "trees": {

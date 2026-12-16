@@ -74,6 +74,21 @@ if [ ! -f "$PUSH_DATES" ]; then
 fi
 export PUSH_DATES
 
+# Which push each revision first landed in, for the commit index's `pushes`
+# (landed stacks' reviews say which pushes their commits landed in, with what
+# else, and pushes have reviews, /firefox-disco/explore/push/autoland-N): the
+# hg era's from the push dates file, and the git era's from hg.mozilla.org's
+# pushlogs, as its mirror's pushes list their git commits (see mozsearch's
+# scripts/pushlog/update_pushes.py).  Its cache, beside the history, keeps the
+# pushes fetched before, so that only newer ones are fetched (from scratch,
+# ~65 requests, 2 minutes in 2026-12).  In the background, while the history
+# is built; build-commit-index waits for it, and goes on without it if it
+# failed.
+echo "Performing setup::update-pushes step for $TREE_NAME : $(date +"%Y-%m-%dT%H:%M:%S%z")"
+PUSHES=$SHARED_ROOT/firefox-pushes.tsv
+python3 "$MOZSEARCH_PATH/scripts/pushlog/update_pushes.py" "$PUSH_DATES" "$HISTORY_ROOT/pushes-cache" "$PUSHES" &
+PUSHES_PID=$!
+
 # The history is derived from the shared bare repo (like blame), which has the
 # git-cinnabar metadata that lets build-syntax-token-tree record each
 # revision's hg revision (needed to find the old revisions) and lets
@@ -107,5 +122,11 @@ index-mass-revisions "$HISTORY_ROOT" "$SHARED_BARE_GIT_ROOT" --branch "$BRANCH"
 # but it covers the whole branch rather than the history's revisions.  Each
 # branch has its own, in commit-index/$BRANCH, like the history repos' branches.
 echo "Performing setup::build-commit-index step for $TREE_NAME : $(date +"%Y-%m-%dT%H:%M:%S%z")"
+PUSHES_ARGS=()
+if wait "$PUSHES_PID" && [ -f "$PUSHES" ]; then
+    PUSHES_ARGS=(--pushes "$PUSHES")
+else
+    echo "No pushes file (update_pushes.py failed); the commit index won't have its pushes."
+fi
 build-commit-index "$SHARED_BARE_GIT_ROOT" "$HISTORY_ROOT/commit-index" "refs/heads/$BRANCH" \
-    --push-dates "$PUSH_DATES"
+    --push-dates "$PUSH_DATES" "${PUSHES_ARGS[@]}"
