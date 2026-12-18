@@ -23,6 +23,7 @@ attributes = """
 *.src.html searchfox-lang=bikeshed
 html/source searchfox-lang=spec-html
 html/index searchfox-lang=spec-html
+*/review-drafts/** searchfox-excluded
 """
 
 [[spec]]

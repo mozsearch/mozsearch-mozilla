@@ -10,6 +10,17 @@
 # its repository had until 2012), TC39 proposals' `.emu` sources, and old
 # specs' XML and Anolis `.src` files, but for Bikeshed's `.src.html` sources.
 # (Bikeshed's `.bs` files are tokenized as Bikeshed by default.)
+#
+# And the WHATWG specs' review drafts (`<spec>/review-drafts/`, copies of the
+# whole specs, published twice a year for the WHATWG's IPR policy, ex:
+# html/review-drafts/2026-07.wattsi) are excluded from search and history
+# (mozsearch's `searchfox-excluded`, see its
+# tools/src/hyperblame/history_config.rs): their directories' listings list
+# them, and they're viewable, but history doesn't track them, and their text,
+# their citations and their paths aren't searched.  (A change to these
+# attributes changes the forest's commits from its next one, and history's
+# from then on; to change all of history's, regenerate the forest and its
+# history: see reblame.)
 attributes = """
 *.html searchfox-lang=spec-html
 *.htm searchfox-lang=spec-html
@@ -19,6 +30,7 @@ attributes = """
 *.src.html searchfox-lang=bikeshed
 html/source searchfox-lang=spec-html
 html/index searchfox-lang=spec-html
+*/review-drafts/** searchfox-excluded
 """
 
 # The forest's directories of repositories whose names (lowercased) aren't
